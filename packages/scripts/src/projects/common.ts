@@ -19,7 +19,14 @@ import {
 	isAnswererWrappersSupportImageOptimize
 } from '../utils/work';
 import { IMAGE_URL_REGEX } from '../utils/answerer-env';
-import { getAnswererConfigProvider, openAnswererConnect, waitForAnswererConfig } from '../utils/answerer-connect';
+import {
+	getAnswererDeviceFlowProvider,
+	requestDeviceCode,
+	pollDeviceToken,
+	fetchDeviceFlowAnswererConfig,
+	findInsecureDeviceFlowConfigs
+} from '../utils/answerer-device-flow';
+import type { DeviceCodeInfo } from '../utils/answerer-device-flow';
 import { confirmRiskyAnswerWrappers } from '../utils/answer-wrapper-security';
 import { initEdgeMinimize } from '../utils/edge-minimize';
 import { createAnswererWrapperSection, createSteps, createStatusBox, createHero, loadingSpinSvg } from '../utils/ui';
@@ -426,98 +433,172 @@ export const CommonProject = Project.create({
 								return true;
 							};
 
-							// —— 一键获取题库配置（题库站连接页登录后 postMessage 自动回传）——
-							const provider = getAnswererConfigProvider();
+							// —— 一键获取题库配置（OAuth 设备授权流，方案文档：.codebuddy/plans/题库配置设备授权流-对接方案.md）——
+							// 配置经 GM 加密通道同步，全程不在当前页面暴露
+							const deviceFlowProvider = getAnswererDeviceFlowProvider();
+							const hasOfficialChannel = !!deviceFlowProvider;
+							const officialProviderName = deviceFlowProvider?.name ?? '';
+							/** 官网链接：设备授权流取 issuer */
+							let officialOrigin = deviceFlowProvider?.issuer ?? '';
+							try {
+								officialOrigin = new URL(officialOrigin).origin;
+							} catch {
+								// 非法时展示原文
+							}
+
 							/** 一键获取状态框（默认隐藏，获取过程中替代按钮展示，结束后保留最终状态），组件见 utils/ui.ts */
 							const { el: connectStatus, setStatus: setConnectStatus } = createStatusBox();
 
-							/** 一键获取 Hero 头部（简洁浅色底 + 居中大标题 + 题库源信息），仅配置了 provider 时创建 */
-							const connectHero = provider
-								? (() => {
-										/** 从 connectUrl 的 origin 解析根目录官网链接 */
-										let origin = provider.connectUrl;
-										try {
-											origin = new URL(provider.connectUrl).origin;
-										} catch {
-											// connectUrl 非法时展示原文
-										}
-										return createHero({
-											icon: '🚀',
-											title: '一键获取题库配置',
-											subtitle: '打开题库网站并登录即可，配置自动回填，无需手动复制粘贴',
-											extra: h('span', [
-												'题库源：',
-												h('b', provider.name),
-												'　官网：',
-												h('a', { href: origin, target: '_blank' }, origin)
-											])
-										});
-								  })()
+							/** 一键获取 Hero 头部（简洁浅色底 + 居中大标题 + 题库源信息），仅配置了获取渠道时创建 */
+							const connectHero = hasOfficialChannel
+								? createHero({
+										icon: '🚀',
+										title: '一键获取题库配置',
+										subtitle: '打开题库网站核对验证码即可，配置经加密通道自动同步，不在当前页面暴露',
+										extra: h('span', [
+											'题库源：',
+											h('b', officialProviderName),
+											'　官网：',
+											h('a', { href: officialOrigin, target: '_blank' }, officialOrigin)
+										])
+								  })
 								: undefined;
 
 							/** 一键获取步骤指示器（① ② ③），组件见 utils/ui.ts */
-							const connectSteps = provider
-								? createSteps(['点击下方获取按钮、打开题库小窗', '完成登录', '自动回填保存'])
+							const connectSteps = hasOfficialChannel
+								? createSteps(['获取验证码并打开题库授权页', '在题库站核对验证码并授权', '自动获取并保存配置'])
 								: undefined;
 
-							/** 一键获取按钮（位于弹窗底部，主色 CTA；获取中显示旋转加载），仅配置了 provider 时创建 */
-							const connectButton = provider
-								? h('button', '点击前往获取题库', (btn) => {
+							/** 主按钮加载状态切换（获取中禁用并显示旋转图标），由按钮创建时赋值 */
+							let setMainBtnLoading: (loading: boolean, label?: string) => void = () => undefined;
+
+							/** 当前设备授权会话（验证码展示/授权页打开使用） */
+							let currentDevice: DeviceCodeInfo | undefined;
+							/** 验证码有效期倒计时定时器 */
+							let deviceTimer: number | undefined;
+							const stopDeviceCountdown = () => {
+								if (deviceTimer) {
+									clearInterval(deviceTimer);
+									deviceTimer = undefined;
+								}
+							};
+
+							/** 设备授权验证码展示区（默认隐藏，获得验证码后显示；样式 .aw-deviceflow-* 见 custom.less） */
+							const deviceCodeText = h('span', { className: 'aw-deviceflow-code' });
+							const deviceCountdown = h('span', { className: 'aw-deviceflow-countdown' });
+							const devicePanel = deviceFlowProvider
+								? h('div', { className: 'aw-deviceflow-panel', style: { display: 'none' } }, [
+										h('div', { className: 'aw-deviceflow-title' }, '请在题库站授权页核对以下验证码：'),
+										h('div', { className: 'aw-deviceflow-code-row' }, [
+											deviceCodeText,
+											h('button', '复制', (btn) => {
+												btn.className = 'base-style-button-secondary';
+												btn.onclick = () => {
+													navigator.clipboard.writeText(deviceCodeText.textContent || '');
+													$message.success({ content: '验证码已复制' });
+												};
+											})
+										]),
+										h('div', { className: 'aw-deviceflow-actions' }, [
+											h('button', '打开题库授权页', (btn) => {
+												btn.className = 'modal-confirm-button';
+												btn.style.padding = '4px 12px';
+												btn.onclick = () => {
+													const url = currentDevice?.verification_uri_complete || currentDevice?.verification_uri;
+													if (url) {
+														// 直接点击触发，处于用户激活窗口期内，window.open 不会被拦截
+														window.open(url, 'ocs_answerer_deviceflow', 'width=980,height=720');
+													}
+												};
+											}),
+											deviceCountdown
+										])
+								  ])
+								: undefined;
+
+							/** 验证码有效期倒计时（mm:ss 每秒刷新，归零自动停止） */
+							const startDeviceCountdown = (expiresInSec: number) => {
+								stopDeviceCountdown();
+								const deadline = Date.now() + expiresInSec * 1000;
+								const tick = () => {
+									const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+									const mm = String(Math.floor(left / 60)).padStart(2, '0');
+									const ss = String(left % 60).padStart(2, '0');
+									deviceCountdown.textContent = `验证码有效期 ${mm}:${ss}`;
+									if (left <= 0) {
+										stopDeviceCountdown();
+									}
+								};
+								tick();
+								deviceTimer = window.setInterval(tick, 1000);
+							};
+
+							/** OAuth 设备授权流：申请验证码 → 展示并轮询授权 → 拉取配置 → 安全校验 → 保存 */
+							const runDeviceFlow = async () => {
+								if (!deviceFlowProvider || !devicePanel) return;
+								setMainBtnLoading(true, '获取验证码中 ...');
+								try {
+									currentDevice = await requestDeviceCode();
+									// 显示验证码区并开始有效期倒计时
+									deviceCodeText.textContent = currentDevice.user_code;
+									devicePanel.style.display = '';
+									startDeviceCountdown(currentDevice.expires_in);
+									setConnectStatus('⏳ 请点击「打开题库授权页」，在题库站核对验证码并完成授权…', 'info');
+
+									const tokens = await pollDeviceToken(currentDevice, {
+										onPending: (sec) => setConnectStatus(`⏳ 等待授权中（每 ${sec} 秒自动检测）…`, 'info'),
+										// 配置弹窗被关闭时取消轮询
+										isCancelled: () => !modal?.isConnected
+									});
+
+									setConnectStatus('✔ 授权成功，正在获取题库配置…', 'info');
+									const aws = await fetchDeviceFlowAnswererConfig(tokens.access_token);
+
+									// 安全约束（方案文档 §4.4）：OAuth 渠道配置必须使用 GM_xmlhttpRequest 安全请求通道，
+									// 否则搜题阶段 token 会经页面上下文暴露给网课平台
+									const insecure = findInsecureDeviceFlowConfigs(aws);
+									if (insecure.length) {
+										setConnectStatus(
+											`⚠️ 题库站下发的配置不符合安全规范（${insecure.join(
+												'、'
+											)} 未使用安全请求通道），已拒绝保存，请联系题库站修复。`,
+											'error'
+										);
+										return;
+									}
+
+									select.value = '默认';
+									textarea.value = JSON.stringify(aws, null, 4);
+									// 一键获取流程：不弹出「配置成功」弹窗，用弹窗内成功状态替代
+									const saved = await applyAws(aws, false);
+									if (saved) {
+										devicePanel.style.display = 'none';
+										setConnectStatus('✅ 题库配置已保存，重新答题或刷新界面 即可生效。', 'success');
+									} else {
+										// 保存被拦截（空配置/无变化/超上限），上方 alert 已说明原因
+										setConnectStatus('⚠️ 配置未保存，请根据提示处理后重试。', 'error');
+									}
+								} catch (e: any) {
+									setConnectStatus('⚠️ ' + (e?.message ?? '获取题库配置失败'), 'error');
+								} finally {
+									stopDeviceCountdown();
+									setMainBtnLoading(false);
+								}
+							};
+
+							/** 一键获取按钮（位于弹窗底部，主色 CTA；获取中显示旋转加载），仅配置了获取渠道时创建 */
+							const connectButton = hasOfficialChannel
+								? h('button', '点击获取题库配置', (btn) => {
 										// 无题库时底部按钮居中放大（.lg 见 custom.less）
 										btn.className = 'aw-connect-btn' + (aw.length ? '' : ' lg');
 
-										const defaultLabel = '点击前往获取题库';
-										/** 切换加载状态：获取中禁用并显示旋转图标（样式由 .aw-connect-btn:disabled / .aw-spin 控制） */
-										const setBtnLoading = (loading: boolean) => {
+										const defaultLabel = '点击获取题库配置';
+										setMainBtnLoading = (loading, label) => {
 											btn.disabled = loading;
-											btn.innerHTML = loading ? `${loadingSpinSvg}获取中 ...` : defaultLabel;
+											btn.innerHTML = loading ? `${loadingSpinSvg}${label ?? '获取中 ...'}` : defaultLabel;
 										};
 
-										btn.onclick = async () => {
-											// window.open 必须同步调用，防止被浏览器弹窗拦截
-											const win = openAnswererConnect();
-											if (!win) {
-												setConnectStatus(
-													'⚠️ 弹窗被浏览器拦截，请允许本站弹窗后重试，或返回代码配置弹窗手动填写题库配置。',
-													'error'
-												);
-												return;
-											}
-											// 获取中：按钮进入加载状态，状态区域接管展示
-											setBtnLoading(true);
-											setConnectStatus('⏳ 正在等待您在题库网站完成登录，登录后配置将自动回填保存。', 'info');
-											try {
-												// 边缘状态自动关闭授权小窗：配置弹窗被关闭时取消获取（页面关闭/刷新由 pagehide 处理）
-												const aws = await waitForAnswererConfig(win, undefined, () => !modal?.isConnected);
-												select.value = '默认';
-												textarea.value = JSON.stringify(aws, null, 4);
-												// 一键获取流程：不弹出「配置成功」弹窗，用弹窗内成功状态替代
-												const saved = await applyAws(aws, false);
-												if (saved) {
-													// 接收配置后延迟 1 秒，再进入 3 秒关闭倒计时
-													await new Promise((resolve) => setTimeout(resolve, 1000));
-													// 3 秒倒计时提示后自动关闭题库站小窗（浏览器仅允许关闭由脚本 window.open 打开的窗口）
-													for (let i = 3; i > 0; i--) {
-														setConnectStatus(`✅ 题库配置已保存，${i} 秒后自动关闭小窗…`, 'success');
-														await new Promise((resolve) => setTimeout(resolve, 1000));
-													}
-													setConnectStatus('✅ 题库配置已保存，重新答题或刷新界面 即可生效。', 'success');
-													try {
-														win.close();
-													} catch {
-														// 关闭失败不影响配置保存，用户可手动关闭
-													}
-												} else {
-													// 保存被拦截（空配置/无变化/超上限），上方 alert 已说明原因
-													setConnectStatus('⚠️ 配置未保存，请根据提示处理后重试。', 'error');
-												}
-											} catch (e: any) {
-												setConnectStatus('⚠️ ' + (e?.message ?? '获取题库配置失败'), 'error');
-											} finally {
-												// 结束后恢复按钮，上方保留最终状态文本
-												setBtnLoading(false);
-											}
-										};
+										btn.onclick = () => runDeviceFlow();
 								  })
 								: undefined;
 
@@ -529,15 +610,15 @@ export const CommonProject = Project.create({
 										h('a', { href: 'https://docs.ocsjs.com/docs/work' }, 'https://docs.ocsjs.com/docs/work')
 									])
 								],
-								// 一键配置入口：仅注册了一键获取渠道（entry 中 setAnswererConfigProvider）时显示，
+								// 一键配置入口：仅注册了设备授权流渠道（entry 中 setAnswererDeviceFlowProvider）时显示，
 								// 点击后关闭当前代码配置弹窗并打开一键配置弹窗
-								...(provider
+								...(deviceFlowProvider
 									? [
 											[
 												h('div', { style: { marginBottom: '8px' } }, [
 													h('button', '🚀 一键获取题库配置', (btn) => {
 														btn.className = 'aw-connect-btn';
-														btn.title = `${provider.name}：打开题库网站并登录即可，配置自动回填，无需手动复制粘贴`;
+														btn.title = `${deviceFlowProvider.name}：打开题库网站核对验证码即可，配置经加密通道自动同步，不在当前页面暴露`;
 														btn.onclick = () => {
 															modal?.remove();
 															openAnswererModal('official');
@@ -718,9 +799,15 @@ export const CommonProject = Project.create({
 							let modalContent: string | HTMLElement;
 							let modalFooter: HTMLDivElement;
 
-							if (mode === 'official' && provider && connectHero && connectButton && connectSteps) {
-								/** 官方题库面板：Hero 头部 + 步骤条 + 状态区域 + 已配置题库列表（获取按钮在底部） */
-								const connectPanel = h('div', [connectHero, connectSteps, connectStatus, listContainer]);
+							if (mode === 'official' && hasOfficialChannel && connectHero && connectButton && connectSteps) {
+								/** 官方题库面板：Hero 头部 + 步骤条 + 验证码区（设备流）+ 状态区域 + 已配置题库列表（获取按钮在底部） */
+								const connectPanel = h('div', [
+									connectHero,
+									connectSteps,
+									...(devicePanel ? [devicePanel] : []),
+									connectStatus,
+									listContainer
+								]);
 								/**
 								 * 底部按钮：
 								 * - 有题库：清空题库配置 + 自定义题库（小尺寸）靠左，关闭 + 一键获取靠右

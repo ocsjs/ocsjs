@@ -31,6 +31,12 @@ if (
 
 const { start, definedProjects, CommonProject, RenderScript, logoSvg } = OCS;
 
+// 预设题库配置 OAuth 设备授权流渠道（默认渠道，配置经 GM 加密通道同步，全程不在当前页面暴露）
+OCS.setAnswererDeviceFlowProvider({
+	name: '言溪题库',
+	issuer: 'https://tk.enncy.cn'
+});
+
 const infos = GM_info;
 
 (function () {

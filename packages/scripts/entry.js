@@ -31,6 +31,14 @@ if (
 
 const { start, definedProjects, CommonProject, RenderScript, logoSvg } = OCS;
 
+// 预设题库配置设备授权流渠道（OAuth 2.0 Device Authorization Grant，配置经 GM 加密通道同步，全程不在当前页面暴露）
+// 对接方案：.codebuddy/plans/题库配置设备授权流-对接方案.md
+// 题库站生产环境设备流服务端就绪前保持注释停用；未注册时一键获取入口不显示，用户走代码配置弹窗手动填写
+// OCS.setAnswererDeviceFlowProvider({
+// 	name: '言溪题库',
+// 	issuer: 'https://tk.enncy.cn'
+// });
+
 const infos = GM_info;
 
 (function () {
