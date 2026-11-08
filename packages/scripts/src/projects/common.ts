@@ -22,14 +22,7 @@ import { IMAGE_URL_REGEX } from '../utils/answerer-env';
 import { getAnswererConfigProvider, openAnswererConnect, waitForAnswererConfig } from '../utils/answerer-connect';
 import { confirmRiskyAnswerWrappers } from '../utils/answer-wrapper-security';
 import { initEdgeMinimize } from '../utils/edge-minimize';
-import {
-	createAnswererWrapperSection,
-	createSteps,
-	createStatusBox,
-	createHero,
-	createAnswererModeDropdown,
-	loadingSpinSvg
-} from '../utils/ui';
+import { createAnswererWrapperSection, createSteps, createStatusBox, createHero, loadingSpinSvg } from '../utils/ui';
 
 const TAB_WORK_RESULTS_KEY = 'common.work-results.results';
 
@@ -254,11 +247,6 @@ export const CommonProject = Project.create({
 					attrs: {
 						type: 'button'
 					},
-					/** 「⋯」更多按钮：悬浮显示下拉框，选择题库配置获取方式（官方题库 / 自定义题库），点击选项直接打开对应弹窗（组件见 utils/ui.ts） */
-					suffixSlot() {
-						// 未配置一键获取渠道时不显示「⋯」下拉（主按钮直接使用自定义题库弹窗）
-						return getAnswererConfigProvider() ? createAnswererModeDropdown() : '';
-					},
 					onload() {
 						const OCS_TYPE = CommonProject.scripts.settings.cfg.OCS_TYPE;
 						const aws: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
@@ -266,7 +254,7 @@ export const CommonProject = Project.create({
 
 						/**
 						 * 打开题库配置弹窗
-						 * @param mode official（默认）= 一键获取；custom = 手动配置（仅从「⋯」下拉进入）
+						 * @param mode custom（主按钮默认）= 代码配置（教程 + 手动填写）；official = 一键获取（从代码配置弹窗内的一键配置按钮进入）
 						 */
 						const openAnswererModal = (mode: 'official' | 'custom') => {
 							const aw: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
@@ -490,7 +478,7 @@ export const CommonProject = Project.create({
 											const win = openAnswererConnect();
 											if (!win) {
 												setConnectStatus(
-													'⚠️ 弹窗被浏览器拦截，请允许本站弹窗后重试，或点击题库配置旁的「⋯」选择「自定义题库」手动配置。',
+													'⚠️ 弹窗被浏览器拦截，请允许本站弹窗后重试，或返回代码配置弹窗手动填写题库配置。',
 													'error'
 												);
 												return;
@@ -533,7 +521,7 @@ export const CommonProject = Project.create({
 								  })
 								: undefined;
 
-							/** 手动配置说明区（教程、剪贴板提示、多题库提示） */
+							/** 手动配置说明区（教程、一键配置入口、剪贴板提示、多题库提示） */
 							const manualNotes = $ui.notes([
 								[
 									h('div', { style: { fontSize: '16px', marginBottom: '8px' } }, [
@@ -541,6 +529,24 @@ export const CommonProject = Project.create({
 										h('a', { href: 'https://docs.ocsjs.com/docs/work' }, 'https://docs.ocsjs.com/docs/work')
 									])
 								],
+								// 一键配置入口：仅注册了一键获取渠道（entry 中 setAnswererConfigProvider）时显示，
+								// 点击后关闭当前代码配置弹窗并打开一键配置弹窗
+								...(provider
+									? [
+											[
+												h('div', { style: { marginBottom: '8px' } }, [
+													h('button', '🚀 一键获取题库配置', (btn) => {
+														btn.className = 'aw-connect-btn';
+														btn.title = `${provider.name}：打开题库网站并登录即可，配置自动回填，无需手动复制粘贴`;
+														btn.onclick = () => {
+															modal?.remove();
+															openAnswererModal('official');
+														};
+													})
+												])
+											]
+									  ]
+									: []),
 								[
 									h(
 										'div',
@@ -708,7 +714,7 @@ export const CommonProject = Project.create({
 								])
 							]);
 
-							/** 弹窗内容与底部：官方题库（主按钮默认）= 一键获取；自定义题库（「⋯」下拉进入）= 手动配置 */
+							/** 弹窗内容与底部：official = 一键获取（弹窗内一键配置按钮进入）；custom（主按钮默认）= 代码配置 */
 							let modalContent: string | HTMLElement;
 							let modalFooter: HTMLDivElement;
 
@@ -815,10 +821,9 @@ export const CommonProject = Project.create({
 							}
 						};
 
-						// 主按钮默认打开一键题库配置；未配置获取渠道时使用自定义题库弹窗
-						this.onclick = () => openAnswererModal(getAnswererConfigProvider() ? 'official' : 'custom');
-						// 暴露给「⋯」下拉框的选项进入对应配置弹窗（自定义题库仅从此处进入）
-						(this as any).openAnswererModal = openAnswererModal;
+						// 主按钮（全局设置中唯一的配置按钮）直接打开代码配置弹窗（教程 + 手动填写）；
+						// 一键获取功能由代码配置弹窗内教程链接下方的「一键获取题库配置」按钮进入
+						this.onclick = () => openAnswererModal('custom');
 					}
 				},
 				upload: {
