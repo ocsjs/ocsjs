@@ -182,6 +182,12 @@ const state = {
 					.querySelectorAll<HTMLElement>('.u-questionItem,[class*=questionBody]')
 					.item(index)
 					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			},
+			yuketang_exam: (index: number) => {
+				document
+					.querySelectorAll<HTMLElement>('.exercise-item')
+					.item(index)
+					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			}
 		}
 	},
@@ -281,7 +287,11 @@ export const CommonProject = Project.create({
 								'textarea',
 								{
 									className: 'modal-input',
-									style: { minHeight: '250px', width: 'calc(100% - 20px)', maxWidth: '100%' },
+									style: {
+										minHeight: document.documentElement.clientHeight < 800 ? '120px' : '240px',
+										width: 'calc(100% - 20px)',
+										maxWidth: '100%'
+									},
 									placeholder: aw.length ? '重新输入题库配置' : '输入你的题库配置...，不会请看上方填写教程'
 								},
 								aw.length === 0 ? '' : JSON.stringify(aw, null, 4)
@@ -942,7 +952,7 @@ export const CommonProject = Project.create({
 					],
 					attrs: {
 						title:
-							'提交方式（提交率）：设置自动答题结束后如何保存/提交答案\n鼠标悬浮在选项上可以查看每个选项的具体解释。\n\n注意：提交率无法控制题库的正确率，题库搜索到的答案不一定正确。'
+							'提交方式（提交率）：设置自动答题结束后如何保存/提交答案\n鼠标悬浮在选项上可以查看每个选项的具体解释。\n\n注意：提交率无法控制题库的正确率，题库搜索到的答案不一定正确。\n目前仅超星、中国大学MOOC可使用此设置，其他需要手动提交。'
 					}
 				},
 				'work-when-no-job': {
