@@ -9,7 +9,8 @@ import {
 	splitAnswer,
 	domSearch,
 	domSearchAll,
-	SearchInformation
+	SearchInformation,
+	getOrderByChar
 } from '@ocsjs/core';
 import { crackFont, collectChars, decryptElements, extractFontFromStyle, loadRefTable } from '../utils/font-decrypt';
 import { $modal, h, $store, MessageElement, Project, Script, $el, $gm, $$el, $ui, cors, $message } from 'easy-us';
@@ -2446,8 +2447,17 @@ const JobRunner = {
 				titles
 					.map((t) => {
 						if (!t) return '';
-						const extracted = extractTextWithImages(t);
+
+						// 共用选项题优化
+						const commonEl = t.cloneNode(true) as HTMLElement;
+						commonEl.querySelectorAll('.drag-blank-fill').forEach((el) => {
+							el.textContent += '_____';
+						});
+
+						// 图片题优化
+						const extracted = extractTextWithImages(commonEl);
 						images.push(...extracted.images);
+
 						return extracted.text;
 					})
 					.join(','),
@@ -2478,7 +2488,9 @@ const JobRunner = {
 					// /** 连线题第一组 */
 					(root) => $el('.firstUlList', root),
 					// /** 连线题第二组 */
-					(root) => $el('.secondUlList', root)
+					(root) => $el('.secondUlList', root),
+					// 共用选项题：
+					(root) => $el('.commonTm ul.mark_letter', root)
 				],
 				/**
 				 * 兼容各种选项
@@ -2489,7 +2501,8 @@ const JobRunner = {
 				 */
 				options: 'ul li .after,ul li textarea,ul textarea,ul li label:not(.before)',
 				type: 'input[id^="answertype"]',
-				lineSelectBox: '.thirdUlList .dept_select'
+				lineSelectBox: '.thirdUlList .dept_select',
+				commonOptionsSelectBoxs: '.commonTm .B-answerCon'
 			},
 			thread: thread ?? 1,
 			answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
@@ -2577,6 +2590,34 @@ const JobRunner = {
 					}
 
 					return { finish: false };
+				}
+				// 共用选项题目
+				else if (type && type === 'common_options') {
+					for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
+						for (const ans of answers) {
+							const splited_ans = splitAnswer(ans);
+							console.log(splited_ans, elements.commonOptionsSelectBoxs);
+							if (splited_ans.length !== 0 && elements.commonOptionsSelectBoxs.length === splited_ans.length) {
+								//  选择答案
+								for (let index = 0; index < elements.commonOptionsSelectBoxs.length; index++) {
+									const box = elements.commonOptionsSelectBoxs[index];
+									if (splited_ans[index]) {
+										// label列表全是ABCD的选择格子
+										const label = Array.from(box.querySelectorAll<HTMLElement>('label .num_option')).at(
+											getOrderByChar(splited_ans[index])
+										);
+										// 已被选择
+										if (label?.classList.contains('check_answer')) {
+											continue;
+										}
+										label?.click();
+										await $.sleep(200);
+									}
+								}
+								return { finish: true };
+							}
+						}
+					}
 				}
 
 				return { finish: false };
@@ -2769,10 +2810,11 @@ const JobRunner = {
  * 11 连线题
  * 14 完形填空
  * 15 阅读理解
+ * 20 共用选项题
  */
 function getQuestionType(
 	val: number
-): 'single' | 'multiple' | 'judgement' | 'completion' | 'line' | 'fill' | 'reader' | undefined {
+): 'single' | 'multiple' | 'judgement' | 'completion' | 'line' | 'fill' | 'reader' | 'common_options' | undefined {
 	return val === 0
 		? 'single'
 		: val === 1
@@ -2787,6 +2829,8 @@ function getQuestionType(
 		? 'fill'
 		: val === 15
 		? 'reader'
+		: val === 20
+		? 'common_options'
 		: undefined;
 }
 

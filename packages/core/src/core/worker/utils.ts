@@ -48,14 +48,36 @@ export function isPlainAnswer(answer: string) {
 }
 
 /**
+ * 获取 ABCD 字符对应的选项序号索引（0-based），例如 A->0 B->1
+ *
+ * 统一收敛单选/多选纯字母答案兜底中的字母→索引转换逻辑，
+ * 替代散落各处的 `charCodeAt(0) - 65` 手写表达式，并对非法字符做显式校验。
+ *
+ * @param char 单个选项字母
+ * @returns 0-based 序号索引；非 A-Z 字符或空串返回 -1
+ */
+export function getOrderByChar(char: string): number {
+	const code = char.length > 0 ? char.charCodeAt(0) : -1;
+	return code >= 65 && code <= 90 ? code - 65 : -1;
+}
+
+/**
  * 判断是否为纯ABCD多选答案，但是中间存在分隔符
+ *
+ * 清洗后统一转大写再校验/返回：题库可能返回小写（"abcd"、"d"）或
+ * 混合大小写（"Abcd"）的字母答案，isPlainAnswer 的 /[A-Z]/ 校验与
+ * 递增唯一性判定只认大写，不规范化会导致纯小写答案兜底不触发（漏答）、
+ * 混合大小写部分字母被 getOrderByChar 跳过（部分漏选）。
+ *
  * @param answer  答案
+ * @returns 去除分隔符并转大写后的纯字母串；校验失败返回 undefined
  */
 export function resolvePlainAnswer(answer: string) {
 	const resolve = answer
 		.trim()
 		.replace(/[,，.。．、 #]/g, '')
-		.trim();
+		.trim()
+		.toUpperCase();
 	if (isPlainAnswer(resolve)) {
 		return resolve;
 	}

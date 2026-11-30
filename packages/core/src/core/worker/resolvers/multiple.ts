@@ -1,4 +1,4 @@
-import { splitAnswer, splitAnswerBySpaceSafely, resolvePlainAnswer } from '../utils';
+import { splitAnswer, splitAnswerBySpaceSafely, resolvePlainAnswer, getOrderByChar } from '../utils';
 import {
 	removeRedundant,
 	answerNormalizedMatch,
@@ -189,11 +189,13 @@ export function resolveMultiple(
 	// 纯ABCD答案兜底
 	const plainOptions: string[] = [];
 	for (const answer of resultAnswers) {
-		const ans = StringUtils.nowrap(answer, '').trim();
-		if (resolvePlainAnswer(ans)) {
-			for (const char of ans) {
-				const index = char.charCodeAt(0) - 65;
-				if (options[index] !== undefined) {
+		// resolvePlainAnswer 返回去除 , 、 # 等分隔符后的纯字母串，
+		// 遍历清洗串而非原始串，避免分隔符参与索引计算
+		const plain = resolvePlainAnswer(StringUtils.nowrap(answer, '').trim());
+		if (plain) {
+			for (const char of plain) {
+				const index = getOrderByChar(char);
+				if (index !== -1 && options[index] !== undefined) {
 					plainOptions.push(options[index]);
 				}
 			}

@@ -1,4 +1,4 @@
-import { splitAnswer, resolvePlainAnswer } from '../utils';
+import { splitAnswer, resolvePlainAnswer, getOrderByChar } from '../utils';
 import {
 	removeRedundant,
 	answerNormalizedMatch,
@@ -93,8 +93,8 @@ export function resolveSingle(answers: string[], options: string[], separators?:
 		const ans = resolvePlainAnswer(StringUtils.nowrap(answer, '').trim());
 		// 单选仅允许单字母答案（多字母视为多选答案，不在此处理）
 		if (ans && ans.length === 1) {
-			const index = ans.charCodeAt(0) - 65;
-			if (optionStrings[index] !== undefined) {
+			const index = getOrderByChar(ans);
+			if (index !== -1 && optionStrings[index] !== undefined) {
 				return { finish: true, option: options[index] };
 			}
 		}
