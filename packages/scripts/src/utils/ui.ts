@@ -1,5 +1,5 @@
 /* eslint-disable max-len */
-import { h, $ui, $gm, $modal, $message } from 'easy-us';
+import { h, $ui, $gm, $message, ConfigElement } from 'easy-us';
 import { request, $ } from '@ocsjs/core';
 import type { AnswererWrapper } from '@ocsjs/core';
 
@@ -682,4 +682,44 @@ export async function probePopupPermission(options: PopupPermissionProbeOptions 
 	}
 	options.onCancel?.();
 	return false;
+}
+
+/**
+ * 创建设置重复按钮
+ * @param el
+ */
+export function createConfigResetBtn(el: ConfigElement) {
+	const btn = $ui.tooltip(
+		h(
+			'button',
+			{
+				className: 'base-style-button-secondary',
+				title: '重置',
+				onclick: () => {
+					el.reset();
+					btn.innerText = '√';
+					btn.dataset.title = '已重置';
+					setTimeout(() => {
+						btn.innerText = '↻';
+						btn.dataset.title = '重置';
+					}, 1000);
+				}
+			},
+			'↻'
+		)
+	);
+
+	// 调整样式，自适应铺满输入框
+	el.addEventListener(
+		'config-mount',
+		() => {
+			const container = el.wrapper.querySelector<HTMLElement>('.config-provider-container');
+			if (container) {
+				container.classList.add('reset-config');
+			}
+		},
+		{ once: true }
+	);
+
+	return btn;
 }

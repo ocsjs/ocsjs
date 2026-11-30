@@ -1407,6 +1407,15 @@ header-element .dropdown.active .dropdown-trigger-element {
 .configs .configs-body config-element .config-wrapper input[type='range'] {
   accent-color: #2b67ff;
 }
+.config-provider-container.reset-config {
+  width: 100%;
+}
+.config-provider-container.reset-config input {
+  flex: 1 1 auto;
+}
+.config-provider-container.reset-config button {
+  flex: 0 0 24px;
+}
 .message-container message-element.info {
   background-color: #d5e1ff;
   color: #002991;
