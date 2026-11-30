@@ -1075,7 +1075,7 @@ export const CXProject = Project.create({
 				await waitForElement(() => this.methods.getCourseList()[0]);
 
 				const goNext = async () => {
-					let next: HTMLElement | undefined = undefined;
+					let next: HTMLElement | undefined;
 					const getPageNext = () => {
 						const list = this.methods.getCourseList();
 						return list.find((item, i) => i > this.cfg.study_records.index && this.methods.isFinished(item) === false);
@@ -1084,7 +1084,7 @@ export const CXProject = Project.create({
 					if (location.href.includes('/knowledge-all')) {
 						const FIND_DEEP_COUNT = 10;
 						let count = 0;
-						const findNextCourse = async () => {
+						const findNextCourse = async (): Promise<HTMLElement | undefined> => {
 							if (count >= FIND_DEEP_COUNT) {
 								throw new Error('当前寻找任务尝试次数过多、请切换其他分类尝试。');
 							}
