@@ -160,6 +160,25 @@ export function disambiguateBySign(answers: string[], options: string[]): string
 	return strict.length > 0 && strict.length < options.length ? strict : [];
 }
 
+/**
+ * 标点敏感并列消歧。
+ *
+ * 典型场景：两个选项仅差标点（如 `AVG（入学成绩）平均分` 与 `AVG（入学成绩），平均分`），
+ * 常规归一化（normalizeString 剥离全部标点）后完全相同，产生并列命中，
+ * 直接取第一个会选到与答案标点不一致的选项。
+ * 这里用保留全部标点的严格归一化（{@link symbolFallback}：仅折叠空白、小写、全角转半角）
+ * 做精确比对，仅在能收敛候选数量时返回筛选结果，否则返回空数组（调用方保持原兜底逻辑）。
+ */
+export function disambiguateByPunctuation(answers: string[], options: string[]): string[] {
+	if (options.length <= 1) return options;
+	const _answers = answers.map((a) => symbolFallback(removeRedundant(a)));
+	const strict = options.filter((opt) => {
+		const no = symbolFallback(removeRedundant(opt));
+		return _answers.some((na) => na === no);
+	});
+	return strict.length > 0 && strict.length < options.length ? strict : [];
+}
+
 /** 带领先度的相似度评分 */
 export interface MatchRating extends Rating {
 	/** 最高分选项与次高分选项的相似度差距（领先度），仅最高分选项有值，其余为 0 */

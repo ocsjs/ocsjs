@@ -1,5 +1,11 @@
 import { splitAnswer, resolvePlainAnswer } from '../utils';
-import { removeRedundant, answerNormalizedMatch, answerSimilar, disambiguateBySign } from '../../utils/string';
+import {
+	removeRedundant,
+	answerNormalizedMatch,
+	answerSimilar,
+	disambiguateBySign,
+	disambiguateByPunctuation
+} from '../../utils/string';
 import { StringUtils } from '../../../utils/string';
 
 /** 单选题匹配结果 */
@@ -31,11 +37,20 @@ export function resolveSingle(answers: string[], options: string[], separators?:
 	// ========== 阶段1: 归一化精确匹配 ==========
 	const normalizedResult = answerNormalizedMatch(allAnswer, optionStrings);
 	if (normalizedResult.length) {
-		// 并列命中消歧：多个选项忽略正负号后完全相同（如公式选项 -x 与 x、-2 与 2），
-		// 直接取第一个会选错符号，用保留符号的严格归一化二次筛选
-		const candidates = normalizedResult.length > 1 ? disambiguateBySign(allAnswer, normalizedResult) : normalizedResult;
-		const finalResult = candidates.length ? candidates : normalizedResult;
-		const index = optionStrings.findIndex((opt) => opt === finalResult[0]);
+		// 并列命中逐级收窄消歧：
+		// 1. 符号维度：公式选项仅差正负号（-x 与 x、-2 与 2）时用保留符号的归一化筛选
+		// 2. 标点维度：选项仅差标点（如 "AVG(x)平均分" 与 "AVG(x)，平均分"）时用保留标点的归一化筛选
+		// 两者均只在能收敛候选时生效，否则回退原兜底（取并列中的第一个）
+		let candidates = normalizedResult;
+		if (candidates.length > 1) {
+			const bySign = disambiguateBySign(allAnswer, candidates);
+			if (bySign.length) candidates = bySign;
+		}
+		if (candidates.length > 1) {
+			const byPunctuation = disambiguateByPunctuation(allAnswer, candidates);
+			if (byPunctuation.length) candidates = byPunctuation;
+		}
+		const index = optionStrings.findIndex((opt) => opt === candidates[0]);
 		if (index !== -1) {
 			return { finish: true, option: options[index] };
 		}
@@ -55,10 +70,13 @@ export function resolveSingle(answers: string[], options: string[], separators?:
 
 	if (bestIndex !== -1 && bestRating > 0.6) {
 		let bestOption = options[bestIndex];
-		// 最高分并列（忽略符号后完全相同的公式选项）：符号敏感消歧
+		// 最高分并列：先符号敏感消歧（公式选项仅差正负号），仍并列再标点敏感消歧
 		const tied = options.filter((_, i) => ratings[i].rating === bestRating);
 		if (tied.length > 1) {
-			const strict = disambiguateBySign(allAnswer, tied);
+			let strict = disambiguateBySign(allAnswer, tied);
+			if (!strict.length) {
+				strict = disambiguateByPunctuation(allAnswer, tied);
+			}
 			if (strict.length) {
 				bestOption = strict[0];
 			}

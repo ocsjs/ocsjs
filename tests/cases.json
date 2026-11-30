@@ -1087,6 +1087,18 @@
 			"expect": [
 				1
 			]
+		},
+		{
+			"a": "SELECT 专业，AVG（入学成绩），平均分 FROM 学生信息表GROUP BY 专业",
+			"opts": [
+				"A SELECT 专业，AVG（入学成绩）平均分 FROM 学生信息表GROUP BY 专业",
+				"B SELECT 专业，平均分=AVG（入学成绩）FROM 学生信息表GROUP BY 专业",
+				"C SELECT 专业，AVG（入学成绩）AS 平均分 FROM 学生信息表 GROUP BY 专业",
+				"D SELECT 专业，AVG（入学成绩），平均分 FROM 学生信息表GROUP BY 专业"
+			],
+			"expect": [
+				4
+			]
 		}
 	],
 	"multiple": [
