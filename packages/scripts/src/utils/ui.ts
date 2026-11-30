@@ -2,6 +2,7 @@
 import { h, $ui, $gm, $message, ConfigElement } from 'easy-us';
 import { request, $ } from '@ocsjs/core';
 import type { AnswererWrapper } from '@ocsjs/core';
+import { $modalq } from './modal-queue';
 
 /**
  * OCS 通用 UI 组件库
@@ -566,57 +567,61 @@ export function showPopupBlockedGuide(options: PopupBlockedGuideOptions): Promis
 			resolve(result);
 		};
 
-		$modal.confirm({
-			title,
-			width: 560,
-			maskCloseable: false,
-			content: h('div', [
-				$ui.notes([
-					'浏览器拦截了新窗口，脚本无法自动打开页面。',
-					[
-						'请点击地址栏右侧的 “弹出式窗口已拦截” 图标，',
-						`选择 “始终允许 ${siteName} 显示弹出式窗口和重定向” ，之后刷新页面即可全自动运行。`
-					],
-					`或者点击下方 “${confirmText}” 按钮，手动打开本次窗口（用户真实点击不受拦截限制）。`
+		$modalq.confirm(
+			{
+				title,
+				width: 560,
+				maskCloseable: false,
+				content: h('div', [
+					$ui.notes([
+						'浏览器拦截了新窗口，脚本无法自动打开页面。',
+						[
+							'请点击地址栏右侧的 “弹出式窗口已拦截” 图标，',
+							`选择 “始终允许 ${siteName} 显示弹出式窗口和重定向” ，之后刷新页面即可全自动运行。`
+						],
+						`或者点击下方 “${confirmText}” 按钮，手动打开本次窗口（用户真实点击不受拦截限制）。`
+					]),
+					...(guideImage
+						? [
+								h('img', {
+									src: guideImage,
+									title: '允许弹窗操作演示',
+									style: {
+										width: '100%',
+										marginTop: '8px',
+										border: '1px solid #e4e7ed',
+										borderRadius: '4px'
+									}
+								})
+						  ]
+						: [])
 				]),
-				...(guideImage
-					? [
-							h('img', {
-								src: guideImage,
-								title: '允许弹窗操作演示',
-								style: {
-									width: '100%',
-									marginTop: '8px',
-									border: '1px solid #e4e7ed',
-									borderRadius: '4px'
-								}
-							})
-					  ]
-					: [])
-			]),
-			confirmButtonText: confirmText,
-			cancelButtonText: cancelText,
-			onConfirm: () => {
-				const win = retryOpenWindow(currentGuide!.options);
-				if (win) {
-					settle({ action: 'retry-success', win });
-					// 返回 true 关闭弹窗
-					return true;
-				}
-				// 重试仍被拦截：不关闭弹窗，等待用户允许弹窗后重试
-				return false;
-			},
-			onCancel: () => {
-				settle({ action: 'cancel', win: null });
-			},
-			onClose: () => {
-				currentGuide = undefined;
-				// 兜底：弹窗以其他方式关闭时按取消处理
-				if (!settled) {
+				confirmButtonText: confirmText,
+				cancelButtonText: cancelText,
+				onConfirm: () => {
+					const win = retryOpenWindow(currentGuide!.options);
+					if (win) {
+						settle({ action: 'retry-success', win });
+						// 返回 true 关闭弹窗
+						return true;
+					}
+					// 重试仍被拦截：不关闭弹窗，等待用户允许弹窗后重试
+					return false;
+				},
+				onCancel: () => {
 					settle({ action: 'cancel', win: null });
+				},
+				onClose: () => {
+					currentGuide = undefined;
+					// 兜底：弹窗以其他方式关闭时按取消处理
+					if (!settled) {
+						settle({ action: 'cancel', win: null });
+					}
 				}
-			}
-		});
+			},
+			// 接入全局队列：与其他弹窗互斥展示；同 id 去重作为 currentGuide 之外的第二道防叠加保险
+			{ id: 'popup-blocked-guide', priority: 10 }
+		);
 	});
 
 	currentGuide!.promise = promise;

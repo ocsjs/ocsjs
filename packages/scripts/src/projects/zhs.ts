@@ -32,6 +32,7 @@ import { $console, BackgroundProject } from './background';
 import { waitForMedia, waitForElement, waitFor } from '../utils/study';
 import { $playwright } from '../utils/app';
 import { $render } from '../utils/render';
+import { $modalq, ModalHandle } from '../utils/modal-queue';
 
 const state = {
 	study: {
@@ -2645,14 +2646,17 @@ async function watchXnk(options: { volume: number }, onended: () => void) {
  */
 
 function checkForCaptcha(update: (hasCaptcha: boolean) => void) {
-	let modal: HTMLDivElement | undefined;
+	let modal: ModalHandle | undefined;
 	let notified = false;
 	return setInterval(() => {
 		if ($el('.yidun_popup')) {
 			update(true);
-			// 如果弹窗不存在，则显示
+			// 如果弹窗不存在，则显示（接入全局队列，与其他弹窗互斥展示，排队中/已关闭时不重复弹出）
 			if (modal === undefined) {
-				modal = $modal.alert({ content: '当前检测到验证码，请输入后方可继续运行。' });
+				modal = $modalq.alert(
+					{ content: '当前检测到验证码，请输入后方可继续运行。' },
+					{ id: 'zhs-captcha', priority: 10 }
+				);
 			}
 			// 如果没有通知过，则通知
 			if (!notified) {
@@ -2665,8 +2669,8 @@ function checkForCaptcha(update: (hasCaptcha: boolean) => void) {
 		} else {
 			if (modal) {
 				update(false);
-				// 关闭弹窗
-				modal.remove();
+				// 关闭弹窗（排队中则直接取消展示）
+				modal.close();
 				modal = undefined;
 			}
 		}
