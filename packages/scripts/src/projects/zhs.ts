@@ -1036,32 +1036,28 @@ export const ZHSProject = Project.create({
 					// 获取当前视频进度
 					const percent = parseInt(current_handle?.querySelector('.progress-num')?.textContent?.split('%')[0] || '');
 
-					const is_finish = !!current_handle?.querySelector('.time_icofinish');
+					const completed = !!current_handle?.querySelector('.time_icofinish') || percent >= 100;
 
-					if (!this.cfg.restudy) {
-						if (is_finish || (Number.isFinite(percent) && percent >= 100)) {
-							const { next } = await new Promise<{ next: boolean }>((resolve) => {
-								const timeout = setTimeout(() => {
-									modal?.remove();
-									resolve({ next: true });
-								}, 5 * 1000);
-								const modal = $modal.confirm({
-									content: '当前视频已播放完毕，重新播放还是智能跳转下一节？',
-									cancelButtonText: '重新播放',
-									confirmButtonText: '自动跳转（5s）',
-									onClose: () => resolve({ next: true }),
-									onConfirm: () => resolve({ next: true }),
-									onCancel() {
-										clearTimeout(timeout);
-										// 如果已经播放完了，则重置视频进度
-										media.currentTime = 1;
-										resolve({ next: false });
-									}
-								});
+					if (completed && !this.cfg.restudy) {
+						const { next } = await new Promise<{ next: boolean }>((resolve) => {
+							const timeout = setTimeout(() => {
+								modal?.remove();
+								resolve({ next: true });
+							}, 5 * 1000);
+							const modal = $modal.confirm({
+								content: '当前视频已播放完毕，重新播放还是智能跳转下一节？',
+								cancelButtonText: '重新播放',
+								confirmButtonText: '自动跳转（5s）',
+								onClose: () => resolve({ next: true }),
+								onConfirm: () => resolve({ next: true }),
+								onCancel() {
+									clearTimeout(timeout);
+									resolve({ next: false });
+								}
 							});
-							if (next) {
-								return;
-							}
+						});
+						if (next) {
+							return;
 						}
 					}
 
@@ -1071,7 +1067,7 @@ export const ZHSProject = Project.create({
 							volume: this.cfg.volume,
 							playbackRate: this.cfg.playbackRate,
 							definition: this.cfg.definition,
-							targetVideoTime: Number.isFinite(percent) ? media.duration * ((percent - 1) / 100) : undefined
+							targetVideoTime: !completed && percent > 0 ? media.duration * ((percent - 1) / 100) : 0
 						},
 						{
 							onreplay() {
