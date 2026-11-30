@@ -824,7 +824,8 @@ export const CXProject = Project.create({
 		jfk: new Script({
 			name: '🖥️ 积分课自动学习',
 			matches: [
-				['积分课页面', '/plaza'],
+				['积分课页面', '/plaza/?'],
+				['积分课列表界面', '/plaza/knowledge-all'],
 				['已完成的积分课界面', 'nodedetailcontroller/visitnodedetail']
 			],
 			namespace: 'cx.jfk.study',
@@ -832,28 +833,29 @@ export const CXProject = Project.create({
 				notes: {
 					defaultValue: $ui.notes([
 						'点击下列任意积分课程，开始自动学习',
-						['可切换到 “首页推荐” 和 “全部界面” 两个', '界面执行自动学习功能']
+						['可切换到 “必学” 分类然后刷新界面', '即可自动学 "必学" 任务']
 					]).outerHTML
-				},
-				mode: {
-					label: '学习模式',
-					tag: 'select',
-					options: [
-						['next', '顺序学习'],
-						['job', '只学必学']
-					],
-					defaultValue: 'next' as 'next' | 'job'
 				},
 				// 积分课的课程ID记录，使用该字段可判断课程是否为积分课
 				jfk_course_records: {
 					defaultValue: [] as string[]
 				},
-				study_index: { defaultValue: 0 },
+				study_records: {
+					defaultValue: {
+						index: 0,
+						knowledge_filters_id: ''
+					}
+				},
 				study_status: { defaultValue: 'pending' as 'pending' | 'studying' | 'finish' | 'daily_finish' }
 			},
 			methods() {
 				const getCourseList = () => {
-					return Array.from(document.querySelectorAll<HTMLElement>('#recommend-knowledge li.list'));
+					return [
+						// 首页推荐积分课
+						...Array.from(document.querySelectorAll<HTMLElement>('#recommend-knowledge li.list')),
+						// 自选积分课
+						...Array.from(document.querySelectorAll<HTMLElement>('#knowledgeList li.list'))
+					];
 				};
 				const getCourseName = (element?: HTMLElement) => {
 					return element?.querySelector('.book-name')?.textContent || '未知课程';
@@ -868,10 +870,12 @@ export const CXProject = Project.create({
 					getCourseList: getCourseList,
 					getCourseName: getCourseName,
 					gotoCourse: gotoCourse,
-					getCurrentCourseName: () => this.methods.getCourseName(this.methods.getCourseList().at(this.cfg.study_index)),
+					isFinished: (item: HTMLElement) => !!item.querySelector('.finished'),
+					getCurrentCourseName: () =>
+						this.methods.getCourseName(this.methods.getCourseList().at(this.cfg.study_records.index)),
 					renderCurrentJobName: async () => {
 						await waitForElement(() => getCourseList()[0]);
-						const curr = getCourseList().at(this.cfg.study_index);
+						const curr = getCourseList().at(this.cfg.study_records.index);
 						// 弹窗被拦截且当前没有学习窗口时，提供手动重试入口
 						const blocked = !!state.jfk.retry_open && !state.jfk.current_win;
 						this.panel?.body.replaceChildren(
@@ -956,6 +960,16 @@ export const CXProject = Project.create({
 					this.cfg.jfk_course_records.push(courseId);
 					this.cfg.jfk_course_records = Array.from(new Set(this.cfg.jfk_course_records));
 				}
+
+				/**
+				 * 判断学习界面是否与上次一致，不一致则为切换分类，重置索引
+				 */
+				const knowledge_filters_id = document.querySelector<any>('.filter-lists .active')?.value || 'homepage';
+				if (knowledge_filters_id !== this.cfg.study_records.knowledge_filters_id) {
+					this.cfg.study_records.knowledge_filters_id = knowledge_filters_id;
+					this.cfg.study_records.index = 0;
+				}
+
 				this.cfg.study_status = 'pending';
 				const _open = $gm.unsafeWindow.open;
 				/** 通过 unsafeWindow 上的原始 open 打开窗口（站点 hook 的 open 可能已被覆盖） */
@@ -1059,9 +1073,52 @@ export const CXProject = Project.create({
 
 				await waitForElement(() => this.methods.getCourseList()[0]);
 
-				const goNext = () => {
-					const list = this.methods.getCourseList();
-					const next = list.find((item, i) => i > this.cfg.study_index && !item.querySelector('.finished'));
+				const goNext = async () => {
+					let next: HTMLElement | undefined = undefined;
+					const getPageNext = () => {
+						const list = this.methods.getCourseList();
+						return list.find((item, i) => i > this.cfg.study_records.index && this.methods.isFinished(item) === false);
+					};
+					// 分类界面
+					if (location.href.includes('/knowledge-all')) {
+						const FIND_DEEP_COUNT = 10;
+						let count = 0;
+						const findNextCourse = async () => {
+							if (count >= FIND_DEEP_COUNT) {
+								throw new Error('当前寻找任务尝试次数过多、请切换其他分类尝试。');
+							}
+							const next = getPageNext();
+							if (!next) {
+								$message.info('正在寻找任务点中...');
+								// 下一页
+								const arrow = Array.from(document.querySelectorAll<HTMLElement>('.arrow')).find(
+									(e) => e.innerText.trim() === '下一页'
+								);
+								if (arrow) {
+									count++;
+									arrow.click();
+									await waitForElement(() => this.methods.getCourseList()[0]);
+									await $.sleep(2000);
+									return await findNextCourse();
+								}
+							}
+							return next;
+						};
+						next = await findNextCourse();
+					}
+					// 首页界面
+					else {
+						next = getPageNext();
+					}
+
+					if (!next) {
+						const msg = '当前页面全部积分课已学习完毕！如需继续学习请切换分类，然后刷新界面。';
+						$msgwc.success({ content: msg, duration: 0 });
+						CommonProject.scripts.settings.methods.notificationBySetting(msg, { duration: 0 });
+						return;
+					} else {
+						$msgwc.info('将自动学习下一个积分课程：' + this.methods.getCourseName(next));
+					}
 					state.jfk.current_win?.close();
 					this.methods.gotoCourse(next);
 					return next;
@@ -1086,14 +1143,11 @@ export const CXProject = Project.create({
 							this.methods.renderCurrentJobName();
 							return;
 						}
-						const list = this.methods.getCourseList();
-						const next = list.find((item, i) => i > this.cfg.study_index && !item.querySelector('.finished'));
-						if (next) {
-							$msgwc.info('自动学习下一个积分课程：' + this.methods.getCourseName(next));
-							goNext();
-						} else {
-							this.methods.renderCurrentJobName();
-						}
+						goNext()
+							.then((result) => {
+								this.methods.renderCurrentJobName();
+							})
+							.catch((err) => $msgwc.error({ content: String(err), duration: 0 }));
 					}, 3000);
 				};
 
@@ -1121,12 +1175,15 @@ export const CXProject = Project.create({
 				 */
 				scheduleNext();
 
+				/**
+				 * 自动绑定然后记录学习数据
+				 */
 				const list = this.methods.getCourseList();
 				for (let index = 0; index < list.length; index++) {
 					const element = list[index];
 					const i = index;
 					element.addEventListener('click', () => {
-						this.cfg.study_index = i;
+						this.cfg.study_records.index = i;
 						console.log(element);
 					});
 				}
