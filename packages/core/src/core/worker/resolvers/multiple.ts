@@ -4,7 +4,10 @@ import {
 	answerNormalizedMatch,
 	answerSimilarWithGap,
 	normalizeString,
-	disambiguateBySign
+	normalizeStringKeepSign,
+	symbolFallback,
+	disambiguateBySign,
+	disambiguateByPunctuation
 } from '../../utils/string';
 import { findBestMatch } from 'string-similarity';
 import { StringUtils } from '../../../utils/string';
@@ -90,19 +93,26 @@ export function resolveMultiple(
 					normalizedGroup.similarCount += 1;
 				}
 			}
-			// 符号并列消歧：公式选项仅差正负号（-x 与 x、-2 与 2）时，
-			// 常规归一化后完全相同会并列命中，先用保留符号的严格匹配收敛候选
+			// 并列命中逐级收窄消歧（与 resolveSingle 同策略）：
+			// 1. 符号维度：公式选项仅差正负号（-x 与 x、-2 与 2）时用保留符号的归一化筛选
+			// 2. 标点维度：选项仅差标点（如 "AVG(x)平均分" 与 "AVG(x)，平均分"）时用保留标点的归一化筛选
+			// 两者均只在能收敛候选时生效，否则保持原候选集合
 			if (normalizedGroup.options.length > 1) {
-				const signStrict = disambiguateBySign(answers, normalizedGroup.options);
-				if (signStrict.length) {
-					const keepIndices = signStrict.map((opt) => normalizedGroup.options.indexOf(opt));
-					normalizedGroup.options = signStrict;
+				const strict = disambiguateBySign(answers, normalizedGroup.options);
+				const narrowed = strict.length ? strict : disambiguateByPunctuation(answers, normalizedGroup.options);
+				if (narrowed.length) {
+					const keepIndices = narrowed.map((opt) => normalizedGroup.options.indexOf(opt));
+					normalizedGroup.options = narrowed;
 					normalizedGroup.answers = keepIndices.map((idx) => normalizedGroup.answers[idx]);
 					normalizedGroup.ratings = keepIndices.map((idx) => normalizedGroup.ratings[idx]);
 				}
 			}
-			// 归一化匹配结果也需要消歧
-			const normalizedDisambiguated = disambiguateSimilarOptions(normalizedGroup.options, normalizedGroup.ratings);
+			// 归一化匹配结果也需要消歧（传入 answers 供同分并列仲裁）
+			const normalizedDisambiguated = disambiguateSimilarOptions(
+				normalizedGroup.options,
+				normalizedGroup.ratings,
+				answers
+			);
 			const normalizedKeptIndices = normalizedDisambiguated.map((opt) => normalizedGroup.options.indexOf(opt));
 			normalizedGroup.options = normalizedDisambiguated;
 			normalizedGroup.answers = normalizedKeptIndices.map((idx) => normalizedGroup.answers[idx]);
@@ -129,8 +139,8 @@ export function resolveMultiple(
 				}
 			}
 
-			// 领先度消歧
-			const disambiguated = disambiguateSimilarOptions(ratingGroup.options, ratingGroup.ratings);
+			// 领先度消歧（传入 answers 供同分并列仲裁）
+			const disambiguated = disambiguateSimilarOptions(ratingGroup.options, ratingGroup.ratings, answers);
 			const keptIndices = disambiguated.map((opt) => ratingGroup.options.indexOf(opt));
 			ratingGroup.options = disambiguated;
 			ratingGroup.answers = keptIndices.map((idx) => ratingGroup.answers[idx]);
@@ -204,8 +214,17 @@ export function resolveMultiple(
  * 示例：
  *   选项A "计算机网络" rating=1.0，选项B "计算机网络原理" rating=0.8
  *   二者文本相似度 > 0.6 → 只保留 rating 更高的 A
+ *
+ * 评分完全相等时（如 PIEIER1 与 PIEIFR1 均为答案中的独立寄存器名，文本相似度天然偏高），
+ * 传入 answers 时用答案侧证据逐级仲裁（符号→标点）；仍无法区分才保留两者。
+ * 不传 answers 时同分一律保留（调用方无答案侧证据可用）。
  */
-export function disambiguateSimilarOptions(options: string[], ratings: number[], threshold = 0.6): string[] {
+export function disambiguateSimilarOptions(
+	options: string[],
+	ratings: number[],
+	answers?: string[],
+	threshold = 0.6
+): string[] {
 	if (options.length <= 1) return options;
 
 	const normalized = options.map((o) => normalizeString(removeRedundant(o)));
@@ -217,7 +236,21 @@ export function disambiguateSimilarOptions(options: string[], ratings: number[],
 			if (eliminated.has(j)) continue;
 			const pairwise = findBestMatch(normalized[i], [normalized[j]]).bestMatch.rating;
 			if (pairwise > threshold) {
-				if (ratings[i] >= ratings[j]) {
+				// 评分完全相等：任意淘汰会丢失正确答案，先用答案侧证据仲裁
+				if (ratings[i] === ratings[j]) {
+					const loser = answers ? arbitrateTie(answers, options[i], options[j]) : -1;
+					if (loser === -1) {
+						// 无法区分（两者均为答案中的独立内容），多选保留两者
+						continue;
+					} else if (loser === 1) {
+						eliminated.add(j);
+						continue;
+					} else {
+						eliminated.add(i);
+						break;
+					}
+				}
+				if (ratings[i] > ratings[j]) {
 					eliminated.add(j);
 				} else {
 					eliminated.add(i);
@@ -228,4 +261,31 @@ export function disambiguateSimilarOptions(options: string[], ratings: number[],
 	}
 
 	return options.filter((_, i) => !eliminated.has(i));
+}
+
+/**
+ * 同分并列仲裁：用答案侧证据区分两个评分相同的选项。
+ *
+ * 逐级比对（同 resolveSingle 的消歧阶梯）：
+ * 1. 符号维度（保留正负号归一化）：区分 "-x" 与 "x" 这类仅差符号的并列
+ * 2. 标点维度（保留全部标点的 symbolFallback）：区分仅差标点的并列
+ *
+ * 任一层级下恰有一个选项与某答案片段严格相等时，淘汰另一个；
+ * 两层都无法区分（都命中或都不命中，如两个寄存器名均为答案中的独立内容）返回 -1，调用方保留两者。
+ *
+ * @returns 应淘汰一方的索引（0 = 前者，1 = 后者），无法区分返回 -1
+ */
+function arbitrateTie(answers: string[], optA: string, optB: string): number {
+	const evidences = [
+		(s: string) => normalizeStringKeepSign(removeRedundant(s)),
+		(s: string) => symbolFallback(removeRedundant(s))
+	];
+	for (const ev of evidences) {
+		const hitA = answers.some((a) => ev(a) === ev(optA));
+		const hitB = answers.some((a) => ev(a) === ev(optB));
+		if (hitA !== hitB) {
+			return hitA ? 1 : 0;
+		}
+	}
+	return -1;
 }

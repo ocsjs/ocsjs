@@ -1115,6 +1115,51 @@
 			]
 		},
 		{
+			"a": "PIEIER1 PIEIFR1 PIEACK PIECTRL",
+			"opts": [
+				"A PIEIER1",
+				"B PIEIFR1",
+				"C PIEACK",
+				"D PIECTRL"
+			],
+			"expect": [
+				1,
+				2,
+				3,
+				4
+			]
+		},
+		{
+			"a": "PIEIER1 # PIEIFR1 # PIEACK # PIECTRL",
+			"opts": [
+				"A PIEIER1",
+				"B PIEIFR1",
+				"C PIEACK",
+				"D PIECTRL"
+			],
+			"expect": [
+				1,
+				2,
+				3,
+				4
+			]
+		},
+		{
+			"a": "PIEIER1#PIEIFR1#PIEACK#PIECTRL",
+			"opts": [
+				"A PIEIER1",
+				"B PIEIFR1",
+				"C PIEACK",
+				"D PIECTRL"
+			],
+			"expect": [
+				1,
+				2,
+				3,
+				4
+			]
+		},
+		{
 			"a": "选项A;选项C",
 			"opts": [
 				"选项A",
