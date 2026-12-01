@@ -923,6 +923,11 @@ export const CommonProject = Project.create({
 						this.onclick = () => openAnswererModal('custom');
 					}
 				},
+				showSearchLog: {
+					label: '显示搜题日志',
+					defaultValue: true,
+					attrs: { type: 'checkbox', title: '自动搜题时在页面上显示进度通知。关闭后仍可在搜索结果面板查看结果。' }
+				},
 				upload: {
 					label: '答案提交方式（提交率）',
 					tag: 'select',
@@ -1549,21 +1554,21 @@ export const CommonProject = Project.create({
 				panel.body.replaceChildren(this.methods.createWorkResultsPanel());
 			},
 			oncomplete() {
-				let working_msg: HTMLElement | undefined;
-				CommonProject.scripts.workResults.on('work-state-change', (workerState) => {
-					if (workerState === 'start') {
-						// 防重：continuate 恢复答题会再次触发 start，先移除旧气泡
-						working_msg?.remove();
-						working_msg = $message.info({ content: loadingSpinSvg + ' 正在搜题中...', duration: 0 });
-					} else {
-						working_msg?.remove();
-						working_msg = undefined;
+				const settings = CommonProject.scripts.settings;
+				let searchMessage: HTMLElement | undefined;
+				const syncSearchMessage = () => {
+					if (!settings.cfg.showSearchLog || !state.workResult.isWorkerWorking) {
+						searchMessage?.remove();
+						searchMessage = undefined;
+					} else if (!searchMessage?.isConnected) {
+						searchMessage = $message.info({ content: loadingSpinSvg + ' 正在搜题中...', duration: 0 });
 					}
-				});
+				};
+				settings.onConfigChange('showSearchLog', syncSearchMessage);
+				CommonProject.scripts.workResults.on('work-state-change', syncSearchMessage);
 				CommonProject.scripts.workResults.on('work-current-result-change', (cur) => {
-					if (cur.searching) {
-						if (working_msg)
-							working_msg.innerHTML = loadingSpinSvg + ` 正在搜题 ${formatQuestionForMessage(cur.question)}`;
+					if (cur.searching && searchMessage?.isConnected && settings.cfg.showSearchLog) {
+						searchMessage.innerHTML = loadingSpinSvg + ` 正在搜题 ${formatQuestionForMessage(cur.question)}`;
 					}
 				});
 			}
