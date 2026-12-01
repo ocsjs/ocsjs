@@ -1243,6 +1243,59 @@ modal-element .modal-cancel-button:hover {
 	margin-right: 6px;
 }
 
+/** ===== OAuth 设备授权流（Device Authorization Grant）（一键获取题库配置-验证码区） ===== */
+
+// 验证码展示面板（默认隐藏，获得验证码后显示）
+.aw-deviceflow-panel {
+	padding: 12px 14px;
+	margin-bottom: 12px;
+	border: 1px solid #c9d9ff;
+	border-radius: 8px;
+	background-color: #f5f8ff;
+	text-align: center;
+}
+
+.aw-deviceflow-title {
+	font-size: 13px;
+	color: #5a6b85;
+	margin-bottom: 8px;
+}
+
+// 验证码行：大字码 + 复制按钮
+.aw-deviceflow-code-row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+.aw-deviceflow-code {
+	font-family: Consolas, Monaco, monospace;
+	font-size: 24px;
+	font-weight: 700;
+	letter-spacing: 3px;
+	color: @primary;
+	background-color: #fff;
+	border: 1px dashed #c9d9ff;
+	border-radius: 6px;
+	padding: 4px 14px;
+	user-select: all;
+}
+
+// 操作行：打开授权页按钮 + 有效期倒计时
+.aw-deviceflow-actions {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+}
+
+.aw-deviceflow-countdown {
+	font-size: 12px;
+	color: #969696;
+}
+
 /** ===== 快捷菜单链接按钮（background.ts $menu 注册）淡入淡出动画 ===== */
 
 // 依次注册追加时逐个淡入；active/hover 状态颜色平滑过渡

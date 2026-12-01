@@ -2281,6 +2281,49 @@ modal-element .modal-cancel-button:hover {
   animation: ocs-spin 0.8s linear infinite;
   margin-right: 6px;
 }
+/** ===== OAuth 设备授权流（Device Authorization Grant）（一键获取题库配置-验证码区） ===== */
+.aw-deviceflow-panel {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid #c9d9ff;
+  border-radius: 8px;
+  background-color: #f5f8ff;
+  text-align: center;
+}
+.aw-deviceflow-title {
+  font-size: 13px;
+  color: #5a6b85;
+  margin-bottom: 8px;
+}
+.aw-deviceflow-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.aw-deviceflow-code {
+  font-family: Consolas, Monaco, monospace;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #2b67ff;
+  background-color: #fff;
+  border: 1px dashed #c9d9ff;
+  border-radius: 6px;
+  padding: 4px 14px;
+  user-select: all;
+}
+.aw-deviceflow-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.aw-deviceflow-countdown {
+  font-size: 12px;
+  color: #969696;
+}
 /** ===== 快捷菜单链接按钮（background.ts $menu 注册）淡入淡出动画 ===== */
 .script-panel-link {
   animation: ocs-menu-fade-in 0.3s ease both;

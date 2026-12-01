@@ -727,9 +727,19 @@ async function submitYktCurrentQuestion(doc: Document, order: string): Promise<b
 	// 实测发现偶发"点击提交但未生效"（按钮恢复可用但无完成标记），需要重试
 	for (let attempt = 0; attempt < 2; attempt++) {
 		// 提交按钮可能会出现额外文本，例如（剩余 x 次 提交）
+		// 兼容旧版 Element-UI button.el-button--primary 与新版自研 div.rain-btn.student-action-button
 		const submitBtn = Array.from(
-			doc.querySelectorAll<HTMLButtonElement>('.problem-box button.el-button--primary')
-		).find((b) => b.textContent?.trim().includes('提交') && !b.disabled && !b.classList.contains('is-disabled'));
+			doc.querySelectorAll<HTMLElement>(
+				'.problem-box button.el-button--primary, .problem-box .student-problem-footer__action .rain-btn.student-action-button'
+			)
+		).find((b) => {
+			const disabled =
+				Boolean((b as HTMLButtonElement).disabled) ||
+				b.classList.contains('is-disabled') ||
+				b.classList.contains('disabled') ||
+				b.getAttribute('aria-disabled') === 'true';
+			return b.textContent?.trim().includes('提交') && !disabled;
+		});
 		if (!submitBtn) {
 			// 按钮不可用：已提交成功（按钮变为"已提交"/禁用）或无答案可提交
 			return attempt > 0 ? hasStatusMark() : false;
@@ -1223,9 +1233,14 @@ async function watch(options: { volume: number; playbackRate: number }) {
 		})) as HTMLMediaElement;
 		console.log('media', media);
 		await $.sleep(1000);
-		state.study.currentMedia = media;
-		// 重置视频进度
-		media.currentTime = 1;
+		if (media) {
+			state.study.currentMedia = media;
+			// 部分普通视频没有暴露播放器实例，或初始化后仍使用默认倍速。
+			const rate = Number(options.playbackRate);
+			if (media.playbackRate !== rate) media.playbackRate = rate;
+			// 重置视频进度
+			media.currentTime = 1;
+		}
 		return media;
 	};
 	$message.info('开始播放');
