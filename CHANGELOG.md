@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.7.1](https://github.com/ocsjs/ocsjs/compare/5.7.0...5.7.1) (2026-12-01)
+
+
+### 🐛 问题修复
+
+* 修复展示AI教学中心无法自动下一节、同时适配带锁小节、增加AI教学中心倍速支持 ([8be824c](https://github.com/ocsjs/ocsjs/commit/8be824c2de8a9c714ed7e84080c4c256c7436d56))
+* 修复智慧职教职教云的数据获取失败问题 ([f8149b6](https://github.com/ocsjs/ocsjs/commit/f8149b64395011b71766ad337cb8c636b59dd559))
+
+
+### ⚡ 优化改进
+
+* 修复最新雨课堂无法自动答题的BUG ([c4c72ad](https://github.com/ocsjs/ocsjs/commit/c4c72adc32255b9a28d356f39d0c3b4131be3605))
+
 ## [5.7.0](https://github.com/ocsjs/ocsjs/compare/5.6.8...5.7.0) (2026-11-30)
 
 
