@@ -978,9 +978,7 @@ function chapter_v2(
 						BackgroundProject.scripts.render.methods.minimize();
 						BackgroundProject.scripts.render.methods.setPosition(100, 200);
 
-						const sumbit = $qsa('button.bg-primary-600').find(
-							(e) => (e.textContent || '') === '提交'
-						);
+						const sumbit = $qsa('button.bg-primary-600').find((e) => (e.textContent || '') === '提交');
 						if (sumbit) {
 							await rp.click(sumbit);
 						} else {
@@ -1028,8 +1026,7 @@ async function readPPT(remotePage: RemotePage, readSpeed: number) {
 	const reader = $qs('.ux-pdf-reader');
 	if (reader) {
 		const total = parseInt(
-			$qs('.ux-h5pdfreader_container_footer_pages_total')
-				?.childNodes[1]?.textContent?.replace(/\s/, '') || '0'
+			$qs('.ux-h5pdfreader_container_footer_pages_total')?.childNodes[1]?.textContent?.replace(/\s/, '') || '0'
 		);
 		const start = parseInt($qs<HTMLInputElement>('.ux-h5pdfreader_container_footer_pages_in')?.value || '1');
 		for (let index = start; index < total + 1; index++) {

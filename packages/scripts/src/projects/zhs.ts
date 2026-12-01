@@ -387,9 +387,7 @@ class StudyPlusH5 extends StudyVideoH5 implements ZHSProcessor {
 	}
 
 	getNext(opts: { restudy: boolean }) {
-		let videoItems = $qsa('.child-main').filter((el) =>
-			el.parentElement?.querySelector('.child-time')
-		);
+		let videoItems = $qsa('.child-main').filter((el) => el.parentElement?.querySelector('.child-time'));
 		console.log(videoItems);
 		// 如果不是复习模式，则排除掉已经完成的任务
 		if (!opts.restudy) {
@@ -615,9 +613,7 @@ class Hike extends StudyVideoH5 implements ZHSProcessor {
 	}
 
 	getNext(opts: { restudy: boolean }) {
-		let jobs = $qsa('.source-icon').map(
-			(el) => el.parentElement?.parentElement as HTMLElement
-		);
+		let jobs = $qsa('.source-icon').map((el) => el.parentElement?.parentElement as HTMLElement);
 		console.log(jobs);
 		// 如果不是复习模式，则排除掉已经完成的任务
 		if (!opts.restudy) {
@@ -653,9 +649,7 @@ class HikeV2 extends StudyVideoH5 implements ZHSProcessor {
 	}
 
 	getJobs() {
-		return $qsa('.el-tree-node').filter(
-			(e) => e.querySelector('.el-tree-node__children')?.children.length === 0
-		);
+		return $qsa('.el-tree-node').filter((e) => e.querySelector('.el-tree-node__children')?.children.length === 0);
 	}
 
 	getNext(opts: { restudy: boolean }) {
@@ -1818,17 +1812,13 @@ export const ZHSProject = Project.create({
 				};
 
 				const hasStudyTimeWarnDialog = () => {
-					return !!$qsa('.el-overlay .content').find((el) =>
-						el.textContent?.includes('保持良好的学习习惯')
-					);
+					return !!$qsa('.el-overlay .content').find((el) => el.textContent?.includes('保持良好的学习习惯'));
 				};
 
 				const closeStudyTimeWarnDialog = () => {
 					return new Promise<void>((resolve, reject) => {
 						const interval = setInterval(() => {
-							const dialog = $qsa('.el-overlay').find((el) =>
-								el.textContent?.includes('保持良好的学习习惯')
-							);
+							const dialog = $qsa('.el-overlay').find((el) => el.textContent?.includes('保持良好的学习习惯'));
 							if (dialog) {
 								const btn = dialog.querySelector('.el-dialog__header img');
 								if (btn) processor.remotePage?.click(btn);
@@ -2320,10 +2310,7 @@ export const ZHSProject = Project.create({
 				const doJob = async () => {
 					await waitForCaptcha();
 
-					const [isTopVideoJob, isIframeVideoJob] = [
-						$qs('.video-js'),
-						$qs('#previewIframe')
-					];
+					const [isTopVideoJob, isIframeVideoJob] = [$qs('.video-js'), $qs('#previewIframe')];
 
 					if (!isTopVideoJob && !isIframeVideoJob) {
 						$message.warn('当前章节不支持学习，即将跳转下一节');
@@ -2545,9 +2532,7 @@ export const ZHSProject = Project.create({
 						await $.sleep(items.length * 100);
 						items.at(0)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 						await $.sleep(items.length * 100);
-						return $qsa('.question-item').every(
-							(e) => !e.textContent?.includes('公式加载中')
-						);
+						return $qsa('.question-item').every((e) => !e.textContent?.includes('公式加载中'));
 					},
 					{ timeout_seconds: 60 * 3, timeout_message: '界面公式加载失败，请刷新界面尝试' }
 				);
@@ -3270,10 +3255,7 @@ function smartExam(
 		}
 	});
 
-	const getNextBtn = () =>
-		$qsa('button').find((btn) =>
-			btn.textContent?.includes('下一题')
-		) as HTMLElement | null;
+	const getNextBtn = () => $qsa('button').find((btn) => btn.textContent?.includes('下一题')) as HTMLElement | null;
 	let next = null as HTMLElement | null;
 
 	(async () => {

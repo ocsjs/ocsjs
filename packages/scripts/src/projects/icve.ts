@@ -97,9 +97,9 @@ export const IcveMoocProject = Project.create({
 					await waitForElement('.h_cells a');
 					this.cfg.currentCourseUrlList = $qsa<HTMLAnchorElement>('.h_cells a').map((a) => a.href);
 					return;
-					}
+				}
 
-					if (this.cfg.currentCourseUrlList.length === 0) {
+				if (this.cfg.currentCourseUrlList.length === 0) {
 					try {
 						const url =
 							'https://www.icve.com.cn/study/directory/directory_list.html?courseId=' +
@@ -859,7 +859,9 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 							text.value = answer;
 						}
 						if (textIframe) {
-							const view = textIframe.contentWindow ? $qs(textIframe.contentWindow.document, 'body.view > p') : undefined;
+							const view = textIframe.contentWindow
+								? $qs(textIframe.contentWindow.document, 'body.view > p')
+								: undefined;
 							if (view) {
 								view.innerText = answer;
 							}

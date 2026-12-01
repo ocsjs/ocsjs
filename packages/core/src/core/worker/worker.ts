@@ -65,9 +65,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 				return;
 			}
 			const alive =
-				typeof this.opts.root === 'string'
-					? !!$qs(this.opts.root)
-					: this.opts.root.some((el) => el.isConnected);
+				typeof this.opts.root === 'string' ? !!$qs(this.opts.root) : this.opts.root.some((el) => el.isConnected);
 			if (alive) {
 				this.rootLostSince = undefined;
 				return;
