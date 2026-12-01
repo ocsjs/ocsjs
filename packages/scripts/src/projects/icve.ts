@@ -1,5 +1,5 @@
 import { $, OCSWorker, createDefaultQuestionResolver, splitAnswer, QuestionTypes } from '@ocsjs/core';
-import { $gm, cors, $message, $$el, $modal, $el, Project, Script, $ui, h } from 'easy-us';
+import { $gm, cors, $message, $qsa, $modal, $qs, Project, Script, $ui, h } from 'easy-us';
 import {
 	extractTextWithImages,
 	commonWork,
@@ -95,22 +95,18 @@ export const IcveMoocProject = Project.create({
 			async oncomplete() {
 				if (location.href.includes('icve.com.cn/study/directory/directory_list.html')) {
 					await waitForElement('.h_cells a');
-					this.cfg.currentCourseUrlList = Array.from(document.querySelectorAll<HTMLAnchorElement>('.h_cells a')).map(
-						(a) => a.href
-					);
+					this.cfg.currentCourseUrlList = $qsa<HTMLAnchorElement>('.h_cells a').map((a) => a.href);
 					return;
-				}
+					}
 
-				if (this.cfg.currentCourseUrlList.length === 0) {
+					if (this.cfg.currentCourseUrlList.length === 0) {
 					try {
 						const url =
 							'https://www.icve.com.cn/study/directory/directory_list.html?courseId=' +
 							new URL(location.href).searchParams.get('courseId');
 						const res = await fetch(url).then((res) => res.text());
 						const doc = new DOMParser().parseFromString(res, 'text/html');
-						this.cfg.currentCourseUrlList = Array.from(doc.querySelectorAll<HTMLAnchorElement>('.h_cells a')).map(
-							(a) => a.href
-						);
+						this.cfg.currentCourseUrlList = $qsa<HTMLAnchorElement>(doc, '.h_cells a').map((a) => a.href);
 					} catch (e) {
 						console.error(e);
 						$message.error('课程列表获取失败，请刷新页面重试。');
@@ -128,10 +124,10 @@ export const IcveMoocProject = Project.create({
 				const study = async () => {
 					const res = await Promise.race([waitForElement('video, audio'), waitForElement('.docBox')]);
 					if (res) {
-						const jobName = document.querySelector('.tabsel.seled')?.getAttribute('title') || '-';
+						const jobName = $qs('.tabsel.seled')?.getAttribute('title') || '-';
 						$message.info('开始任务：' + jobName);
 						$console.log(`任务 ${jobName} 开始。`);
-						if (document.querySelector('video, audio')) {
+						if ($qs('video, audio')) {
 							const media = await waitForMedia();
 
 							state.study.currentMedia = media;
@@ -236,11 +232,11 @@ export const IcveMoocProject = Project.create({
 
 				// 等待章节列表显示，在简介界面以及其他界面不运行，一直等待
 				await waitForElement(() => {
-					const mainContentWin = $el<HTMLIFrameElement>('#mainContent')?.contentWindow as Window & { [x: string]: any };
-					return mainContentWin.document.querySelector<HTMLElement>('.s_sectionlist');
+					const mainContentWin = $qs<HTMLIFrameElement>('#mainContent')?.contentWindow as Window & { [x: string]: any };
+					return $qs(mainContentWin.document, '.s_sectionlist');
 				});
 
-				const mainContentWin = $el<HTMLIFrameElement>('#mainContent')?.contentWindow as Window & { [x: string]: any };
+				const mainContentWin = $qs<HTMLIFrameElement>('#mainContent')?.contentWindow as Window & { [x: string]: any };
 
 				if (!mainContentWin) {
 					return $msgwc.error('无法找到学习界面，请刷新重试。');
@@ -263,7 +259,7 @@ export const IcveMoocProject = Project.create({
 				});
 
 				// 补上右侧滚动条（平台无滚动条）
-				const bar = $el('.dumascroll_area', mainContentWin.document);
+				const bar = $qs(mainContentWin.document, '.dumascroll_area');
 				bar && (bar.style.overflow = 'auto');
 
 				setInterval(async () => {
@@ -272,9 +268,9 @@ export const IcveMoocProject = Project.create({
 				}, 3000);
 
 				// 展开全部章节
-				$$el('.s_sectionlist,.s_sectionwrap', mainContentWin.document).forEach((el) => (el.style.display = 'block'));
+				$qsa(mainContentWin.document, '.s_sectionlist,.s_sectionwrap').forEach((el) => (el.style.display = 'block'));
 
-				for (const job of $$el('.s_point[itemtype]', mainContentWin.document)) {
+				for (const job of $qsa(mainContentWin.document, '.s_point[itemtype]')) {
 					job.addEventListener('click', (e) => {
 						const lock = StudyLock.getLock();
 						// 如果是用户点击
@@ -296,11 +292,11 @@ export const IcveMoocProject = Project.create({
 				}
 
 				const scrollToJob = () =>
-					$el('.s_pointerct', mainContentWin.document)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					$qs(mainContentWin.document, '.s_pointerct')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
 				/** 学习 */
 				const study = async (studyLock: StudyLock) => {
-					const iframe = $el<HTMLIFrameElement>('iframe', mainContentWin.document);
+					const iframe = $qs<HTMLIFrameElement>(mainContentWin.document, 'iframe');
 					const win = iframe?.contentWindow;
 					if (win) {
 						const doc = win.document;
@@ -359,14 +355,14 @@ export const IcveMoocProject = Project.create({
 						let nextEl;
 						// 是否处于当前章节之后
 						let isBellowCurrentJob = false;
-						const jobs = $$el('.s_point[itemtype]', mainContentWin.document);
+						const jobs = $qsa(mainContentWin.document, '.s_point[itemtype]');
 						for (let index = 0; index < jobs.length; index++) {
 							const job = jobs[index];
 							if (job.classList.contains('s_pointerct')) {
 								isBellowCurrentJob = true;
 							} else if (isBellowCurrentJob) {
 								if (job.querySelector('.done_icon_show') === null || this.cfg.restudy) {
-									$console.log('下一章：', job.title || $el('.s_pointti', job)?.title || '未知');
+									$console.log('下一章：', job.title || $qs(job, '.s_pointti')?.title || '未知');
 									nextEl = job;
 									break;
 								}
@@ -406,7 +402,7 @@ export const IcveMoocProject = Project.create({
 
 				// 回到第一题
 				const resetToBegin = () => {
-					document.querySelectorAll<HTMLElement>(`.sheet_nums [id*="sheetSeq"]`).item(0)?.click();
+					$qsa(`.sheet_nums [id*="sheetSeq"]`)[0]?.click();
 				};
 
 				commonWork({
@@ -515,7 +511,7 @@ export const IcveMoocProject = Project.create({
 				const waitForLoad = () => {
 					return new Promise<void>((resolve) => {
 						const check = () => {
-							if (document.querySelector('.contentBox')) {
+							if ($qs('.contentBox')) {
 								resolve();
 							} else {
 								setTimeout(check, 100);
@@ -530,9 +526,9 @@ export const IcveMoocProject = Project.create({
 					return new Promise<void>((resolve) => {
 						let stop = false;
 						const check = () => {
-							if (document.querySelector('.el-message-box__wrapper')) {
-								$el('.el-message-box__wrapper')?.remove();
-								$el('.v-modal')?.remove();
+							if ($qs('.el-message-box__wrapper')) {
+								$qs('.el-message-box__wrapper')?.remove();
+								$qs('.v-modal')?.remove();
 								resolve();
 							} else {
 								!stop && setTimeout(check, 100);
@@ -562,9 +558,7 @@ export const IcveMoocProject = Project.create({
 					});
 
 					// 选择未展开的章节
-					const not_scrolled_titles = Array.from(document.querySelectorAll<HTMLElement>('.one-title')).filter(
-						(el) => !el.querySelector('.zhankai')
-					);
+					const not_scrolled_titles = $qsa('.one-title').filter((el) => !el.querySelector('.zhankai'));
 					const waitForChapterOpen = (title: HTMLElement) => {
 						return new Promise<void>((resolve) => {
 							let stop = false;
@@ -604,18 +598,18 @@ export const IcveMoocProject = Project.create({
 
 				let study_id = '';
 
-				document.querySelectorAll('.node').forEach((el) => {
+				$qsa('.node').forEach((el) => {
 					el.addEventListener('click', () => {
 						study((study_id = Math.random().toString(36).substr(2, 9)));
 					});
 				});
 
 				const study = async (id: string) => {
-					$msgwc.info('即将开始学习：' + ($el('.contentBox')?.__vue__.nrdata.name || '未知任务点'));
+					$msgwc.info('即将开始学习：' + (($qs('.contentBox') as any)?.__vue__.nrdata.name || '未知任务点'));
 					await $.sleep(3000);
 
 					await (async () => {
-						const active = document.querySelector<HTMLElement>('.panelList .node.active');
+						const active = $qs('.panelList .node.active');
 						active?.focus();
 						active?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
@@ -623,9 +617,9 @@ export const IcveMoocProject = Project.create({
 							return $msgwc.info('当前任务已完成，即将跳过');
 						}
 
-						const vue = $el('.FilePreview')?.__vue__;
-						const img = $el('.ql-editor');
-						const work = $el('.shiti');
+						const vue = ($qs('.FilePreview') as any)?.__vue__;
+						const img = $qs('.ql-editor');
+						const work = $qs('.shiti');
 						if (work) {
 							// 做作业
 							return $msgwc.warn('检测到当前为作业任务，请完成课程后手动进入自动答题。');
@@ -672,7 +666,7 @@ export const IcveMoocProject = Project.create({
 				};
 
 				const getNext = () => {
-					const list = Array.from(document.querySelectorAll<HTMLElement>('.panelList .node'));
+					const list = $qsa('.panelList .node');
 					const current_index = list.findIndex((e) => e.classList.contains('active'));
 					return list.find((el, index) => {
 						return index > current_index && (this.cfg.restudy || el.querySelector('i.wc') === null);
@@ -701,7 +695,7 @@ export const IcveMoocProject = Project.create({
 
 				// 回到第一题
 				const resetToBegin = () => {
-					document.querySelectorAll<HTMLElement>(`.list-box span`).item(0)?.click();
+					$qsa(`.list-box span`)[0]?.click();
 				};
 
 				commonWork({
@@ -856,7 +850,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 					if (type === 'judgement' || type === 'single' || type === 'multiple') {
 						// 这里只用判断多选题是否选中，如果选中就不用再点击了，单选题是 radio，所以不用判断。
 						if (option.querySelector('.checkbox_on') === null) {
-							$el('div', option)?.click();
+							$qs(option, 'div')?.click();
 						}
 					} else if (type === 'completion' && answer.trim()) {
 						const text = option.querySelector('textarea');
@@ -865,7 +859,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 							text.value = answer;
 						}
 						if (textIframe) {
-							const view = textIframe.contentWindow?.document.querySelector<HTMLElement>('body.view > p');
+							const view = textIframe.contentWindow ? $qs(textIframe.contentWindow.document, 'body.view > p') : undefined;
 							if (view) {
 								view.innerText = answer;
 							}
@@ -896,7 +890,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		}
 	});
 
-	const getNextBtn = () => document.querySelector('.paging_next') as HTMLElement;
+	const getNextBtn = () => $qs('.paging_next');
 	let next = getNextBtn();
 
 	(async () => {
@@ -904,7 +898,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
 			await $.sleep(1000);
 			next = getNextBtn();
-			if (next.style.display === 'none') {
+			if (next?.style.display === 'none') {
 				break;
 			} else {
 				next?.click();
@@ -1036,7 +1030,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 		}
 	});
 
-	const getNextBtn = () => document.querySelector('div.center_btn > button:nth-child(2)') as HTMLElement;
+	const getNextBtn = () => $qs('div.center_btn > button:nth-child(2)');
 	let next = getNextBtn();
 
 	(async () => {
@@ -1044,7 +1038,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
 			await $.sleep(1000);
 			next = getNextBtn();
-			if (next.getAttribute('disabled')) {
+			if (next?.getAttribute('disabled')) {
 				break;
 			} else {
 				next?.click();
@@ -1068,18 +1062,18 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 function waitForPopupQuestion(dom: Document) {
 	return new Promise<void>((resolve) => {
 		const interval = setInterval(() => {
-			const el = $el('.popup-test', dom);
+			const el = $qs(dom, '.popup-test');
 			if (el) {
 				clearInterval(interval);
-				const right_answer = $el<HTMLInputElement>('#right_answer', el)?.value || 'A';
+				const right_answer = $qs<HTMLInputElement>(el, '#right_answer')?.value || 'A';
 				for (const answer of right_answer.split('')) {
-					const item = $el(`li.test-item-cell[curval="${answer}"]`, el);
+					const item = $qs(el, `li.test-item-cell[curval="${answer}"]`);
 					item?.click();
 				}
 
-				$el('[name="save_btn"]', el)?.click();
+				$qs(el, '[name="save_btn"]')?.click();
 				setTimeout(() => {
-					$el('[name="continue_btn"]', el)?.click();
+					$qs(el, '[name="continue_btn"]')?.click();
 					resolve();
 				}, 3000);
 			}
@@ -1096,7 +1090,7 @@ function waitForPopupQuestion(dom: Document) {
 function handleContinueDialog() {
 	return new Promise<void>((resolve, reject) => {
 		const interval = setInterval(() => {
-			const el = document.querySelector<HTMLElement>('.layui-layer-btn0');
+			const el = $qs('.layui-layer-btn0');
 			if (el) {
 				el.click();
 				setTimeout(() => {
@@ -1115,8 +1109,8 @@ function handleContinueDialog() {
 }
 
 function fixProcessBar(dom: Document) {
-	const iframe = $el<HTMLIFrameElement>('iframe', dom);
+	const iframe = $qs<HTMLIFrameElement>(dom, 'iframe');
 	const win = iframe?.contentWindow;
-	const player = win?.document.querySelector<HTMLElement>('#screen_player');
+	const player = win?.document ? $qs(win.document, '#screen_player') : undefined;
 	if (player) player.style.display = 'block';
 }

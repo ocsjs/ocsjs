@@ -1,3 +1,5 @@
+import { $qs } from 'easy-us';
+
 /**
  * 等待视频加载并获取视频
  */
@@ -23,7 +25,8 @@ export async function waitForMedia(options?: {
 		// eslint-disable-next-line prefer-const
 		let timeoutId: ReturnType<typeof setTimeout> | undefined;
 		const interval = setInterval(() => {
-			const video = (options?.root || document).querySelector<HTMLVideoElement | HTMLAudioElement>(
+			const video = $qs<HTMLVideoElement | HTMLAudioElement>(
+				options?.root || document,
 				`${options?.videoSelector || 'video'},${options?.audioSelector || 'audio'}`
 			);
 			if (video && (!options?.filter || options.filter(video))) {
@@ -67,7 +70,7 @@ export function waitForElement(
 	opts?: { timeout_seconds?: number; check_period_ms?: number; timeout_message?: string }
 ) {
 	return waitFor(() => {
-		return typeof selector === 'function' ? selector() : document.querySelector<HTMLElement>(selector);
+		return typeof selector === 'function' ? selector() : $qs(selector);
 	}, opts);
 }
 

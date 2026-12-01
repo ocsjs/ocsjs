@@ -1,5 +1,5 @@
 import { $, OCSWorker } from '@ocsjs/core';
-import { Project, Script, $ui, $el, $message, $modal, h } from 'easy-us';
+import { Project, Script, $ui, $qs, $qsa, $message, $modal, h } from 'easy-us';
 import { volume } from '../utils/configs';
 import { waitForMedia, waitForElement, waitFor } from '../utils/study';
 import { $msgwc, CommonWorkOptions, playMedia } from '../utils';
@@ -120,7 +120,7 @@ export const ZJYProject = Project.create({
 							const courseData = getCourseDataInClassroomNowPage();
 							console.log(courseData);
 							// @ts-ignore
-							const courseId = document.querySelector('.teacherLayout')?.__vue__?.courseInfo?.id || '';
+							const courseId = ($qs('.teacherLayout') as any)?.__vue__?.courseInfo?.id || '';
 							if (!courseData || !courseId) {
 								return;
 							}
@@ -224,8 +224,8 @@ export const ZJYProject = Project.create({
 
 						setTimeout(() => {
 							// 删除是否继续学习的弹窗
-							$el('.el-message-box__wrapper')?.remove();
-							$el('.v-modal')?.remove();
+							$qs('.el-message-box__wrapper')?.remove();
+							$qs('.v-modal')?.remove();
 						}, 3000);
 
 						await waitForLoad();
@@ -300,7 +300,7 @@ export const ZJYProject = Project.create({
 						} else if (
 							['video', 'audio', 'mp4', 'mp3', 'flv', 'wav', '视频', '知识点讲解'].some((i) => courseType === i)
 						) {
-							const text = $el('.guide')?.textContent || '';
+							const text = $qs('.guide')?.textContent || '';
 							msg = `任务点 ${courseInfo.name}，不支持播放。`;
 							if (text.includes('很抱歉，您的浏览器不支持播放此类文件') || text.includes('此视频暂无法播放')) {
 								msg = `任务点 ${courseInfo.name}，不支持播放。`;
@@ -429,7 +429,7 @@ async function watchFile(pptReadPeriod: number) {
 // 新职教云的课程数据需要每个列表展开才能读取到
 function getUniqueCourseId(): string {
 	// @ts-ignore
-	return document.querySelector('.coursePreviewIndex')?.__vue__?.list?.[0]?.courseId || '';
+	return ($qs('.coursePreviewIndex') as any)?.__vue__?.list?.[0]?.courseId || '';
 }
 
 function isZyk() {
@@ -437,7 +437,7 @@ function isZyk() {
 }
 
 function getVueBindElement() {
-	return $el('.guide')?.__vue__ || $el('.teach')?.__vue__;
+	return ($qs('.guide') as any)?.__vue__ || ($qs('.teach') as any)?.__vue__;
 }
 
 function getPPTVueBindElement() {
@@ -445,7 +445,7 @@ function getPPTVueBindElement() {
 	 * 2025/11月新PPT，使用 FilePreview 获取
 	 */
 
-	return $el('.FilePreview')?.__vue__ || $el('.guide')?.__vue__ || $el('.teach')?.__vue__;
+	return ($qs('.FilePreview') as any)?.__vue__ || ($qs('.guide') as any)?.__vue__ || ($qs('.teach') as any)?.__vue__;
 }
 
 async function next(type: 'classroomNow' | 'normal') {
@@ -501,7 +501,7 @@ async function next(type: 'classroomNow' | 'normal') {
 
 function getCourseDataInClassroomNowPage() {
 	// @ts-ignore
-	const list = document.querySelector('.classroom_activities')?.__vue__?.activeList || [];
+	const list = ($qs('.classroom_activities') as any)?.__vue__?.activeList || [];
 	const data: CourseType[] = [];
 	const temp = JSON.parse(JSON.stringify(list));
 	while (temp.length > 0) {
@@ -525,7 +525,7 @@ function getCourseDataInClassroomNowPage() {
 async function getCourseData() {
 	const getDataList = () => {
 		// @ts-ignore
-		const list = document.querySelector('.coursePreviewIndex')?.__vue__?.list || [];
+		const list = ($qs('.coursePreviewIndex') as any)?.__vue__?.list || [];
 		const data: CourseType[] = [];
 		const temp = JSON.parse(JSON.stringify(list));
 		while (temp.length > 0) {
@@ -578,7 +578,7 @@ async function getCourseData() {
 			return undefined;
 		}
 		if (kejianListEl.style.display === 'none') {
-			Array.from(document.querySelectorAll<HTMLElement>('.courseBtn div.customBtn'))
+			$qsa('.courseBtn div.customBtn')
 				.find((el) => el.textContent?.includes('课件目录'))
 				?.click();
 			await $.sleep(1000);
@@ -596,10 +596,10 @@ async function getCourseData() {
 			if (modal) {
 				// iChild 为资源库类
 				// fIteml 为职教云类
-				progress.innerHTML = '<br><b>当前已获取 ' + document.querySelectorAll('.fIteml,.iChild').length + ' 个小节</b>';
+				progress.innerHTML = '<br><b>当前已获取 ' + $qsa('.fIteml,.iChild').length + ' 个小节</b>';
 			}
 
-			const itemsElList = Array.from(document.querySelectorAll<HTMLElement>('.items'));
+			const itemsElList = $qsa('.items');
 			const unclick = itemsElList.find((item) => clicked_list.includes(item) === false);
 			if (!unclick) {
 				break;

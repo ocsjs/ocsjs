@@ -1,5 +1,5 @@
 import { $, OCSWorker, RemotePage } from '@ocsjs/core';
-import { $message, Project, Script, $ui, $store } from 'easy-us';
+import { $message, Project, Script, $ui, $store, $qs, $qsa } from 'easy-us';
 import { $msgwc, CommonWorkOptions, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { CommonProject } from './common';
@@ -164,8 +164,8 @@ export const ICourseProject = Project.create({
 						const handleVideoTest = async () => {
 							if (!canRun() || job_id !== state.current_job_id) return;
 							setTimeout(async () => {
-								const question = document.querySelector('.u-questionItem');
-								const media = document.querySelector('video,audio');
+								const question = $qs('.u-questionItem');
+								const media = $qs('video,audio');
 								if (question && media) {
 									$msgwc.info('检测到视频弹窗测验，开始答题');
 									await new Promise<void>((resolve) => {
@@ -187,8 +187,8 @@ export const ICourseProject = Project.create({
 						handleVideoTest();
 
 						const study = async () => {
-							const lessonName = document.querySelector('.j-lesson .j-up')?.textContent;
-							const currentUnitItem = document.querySelector('.j-unitslist  li.current');
+							const lessonName = $qs('.j-lesson .j-up')?.textContent;
+							const currentUnitItem = $qs('.j-unitslist  li.current');
 							const unitName = currentUnitItem?.querySelector('.unit-name')?.textContent;
 
 							$msgwc.info(`正在学习：${lessonName || ''} - ${unitName || ''}`);
@@ -281,7 +281,7 @@ export const ICourseProject = Project.create({
 						}
 
 						async function next() {
-							const nextEl = document.querySelector('.unitslist .current')?.nextElementSibling;
+							const nextEl = $qs('.unitslist .current')?.nextElementSibling;
 							// 判断小节
 							if (nextEl) {
 								return [nextEl.querySelector('.unit-name')];
@@ -289,12 +289,12 @@ export const ICourseProject = Project.create({
 
 							// 判断章节
 							const getName = (node?: Node | null) => node?.textContent?.replace(/\s/g, '');
-							const lessonName = getName(document.querySelector('.j-lesson .j-up'));
+							const lessonName = getName($qs('.j-lesson .j-up'));
 							if (!lessonName) {
 								throw Error('无法读取章节名!');
 							}
 
-							const lessonList = Array.from(document.querySelectorAll('.j-lesson .j-list .list'));
+							const lessonList = $qsa('.j-lesson .j-list .list');
 							let nextLesson = undefined as Element | undefined;
 							for (const item of lessonList) {
 								const itemName = getName(item);
@@ -309,19 +309,19 @@ export const ICourseProject = Project.create({
 							if (nextLesson) {
 								return [
 									// 点击展开章节列表
-									document.querySelector('.j-lesson'),
+									$qs('.j-lesson'),
 									// 点击章节
 									nextLesson
 								];
 							}
 
 							// 判断单元
-							const chapterName = getName(document.querySelector('.j-chapter .j-up'));
+							const chapterName = getName($qs('.j-chapter .j-up'));
 							if (!chapterName) {
 								throw Error('无法读取单元名!');
 							}
 
-							const chapterList = Array.from(document.querySelectorAll('.j-chapter .j-list .list'));
+							const chapterList = $qsa('.j-chapter .j-list .list');
 							let nextChapter = undefined as Element | undefined;
 							for (const item of chapterList) {
 								const itemName = getName(item);
@@ -336,13 +336,13 @@ export const ICourseProject = Project.create({
 							if (nextChapter) {
 								return [
 									// 点击展开单元列表
-									() => document.querySelector('.j-chapter'),
+									() => $qs('.j-chapter'),
 									// 点击单元
 									() => nextChapter,
 									// 点击展开章节列表
-									() => document.querySelector('.j-lesson'),
+									() => $qs('.j-lesson'),
 									// 点击第一个章节
-									() => document.querySelectorAll('.j-lesson .j-list .list')[0]
+									() => $qsa('.j-lesson .j-list .list')[0]
 								];
 							} else {
 								return [];
@@ -388,12 +388,12 @@ export const ICourseProject = Project.create({
 						$render.moveToEdge();
 
 						const getCurrentChapter = () =>
-							document.querySelectorAll('header > div.flex.flex-wrap.items-center.gap-3 button.rounded-\\[8px\\]')[0];
+							$qsa('header > div.flex.flex-wrap.items-center.gap-3 button.rounded-\\[8px\\]')[0];
 
 						const getCurrentLesson = () =>
-							document.querySelectorAll('header > div.flex.flex-wrap.items-center.gap-3 button.rounded-\\[8px\\]')[1];
+							$qsa('header > div.flex.flex-wrap.items-center.gap-3 button.rounded-\\[8px\\]')[1];
 
-						const getCurrentUnit = () => document.querySelector('.learn-unit-tabs-scroll button[class*=rgba]');
+						const getCurrentUnit = () => $qs('.learn-unit-tabs-scroll button[class*=rgba]');
 
 						const study = async () => {
 							await $.sleep(2000);
@@ -551,10 +551,10 @@ export const ICourseProject = Project.create({
 				// 等待界面加载
 				await this.methods.waitForV2PageLoaded();
 				if (type === 'push') {
-					if (document.querySelector('[class="course-content-card"]')) {
+					if ($qs('[class="course-content-card"]')) {
 						return $message.info({ content: '请手动进入视频、作业页面，脚本会自动运行。', duration: 10 });
 					}
-					if (document.querySelector('.learn-courseware-panel')) {
+					if ($qs('.learn-courseware-panel')) {
 						return this.methods.main();
 					}
 				}
@@ -565,11 +565,11 @@ export const ICourseProject = Project.create({
 				// 等待界面加载
 				await this.methods.waitForV2PageLoaded();
 				// 课件首页
-				if (document.querySelector('[class="course-content-card"]')) {
+				if ($qs('[class="course-content-card"]')) {
 					return $message.info({ content: '请手动进入视频、作业页面，脚本会自动运行。', duration: 10 });
 				}
 
-				if (document.querySelector('.learn-courseware-panel')) {
+				if ($qs('.learn-courseware-panel')) {
 					return this.methods.main();
 				}
 			}
@@ -686,7 +686,7 @@ export const ICourseProject = Project.create({
 function waitForQuestion() {
 	return new Promise<void>((resolve, reject) => {
 		const interval = setInterval(() => {
-			if (document.querySelector('.u-questionItem,[class*=questionBody]')) {
+			if ($qs('.u-questionItem,[class*=questionBody]')) {
 				clearInterval(interval);
 				resolve();
 			}
@@ -842,7 +842,7 @@ function workAndExam(
 							BackgroundProject.scripts.render.methods.minimize();
 							BackgroundProject.scripts.render.methods.setPosition(100, 200);
 
-							const sumbit = document.querySelector('.j-submit');
+							const sumbit = $qs('.j-submit');
 							if (sumbit) {
 								await rp.click(sumbit);
 							} else {
@@ -978,7 +978,7 @@ function chapter_v2(
 						BackgroundProject.scripts.render.methods.minimize();
 						BackgroundProject.scripts.render.methods.setPosition(100, 200);
 
-						const sumbit = Array.from(document.querySelectorAll('button.bg-primary-600')).find(
+						const sumbit = $qsa('button.bg-primary-600').find(
 							(e) => (e.textContent || '') === '提交'
 						);
 						if (sumbit) {
@@ -1025,18 +1025,15 @@ async function watchMedia(playbackRate: number, volume: number) {
 }
 
 async function readPPT(remotePage: RemotePage, readSpeed: number) {
-	const reader = document.querySelector('.ux-pdf-reader');
+	const reader = $qs('.ux-pdf-reader');
 	if (reader) {
 		const total = parseInt(
-			document
-				.querySelector('.ux-h5pdfreader_container_footer_pages_total')
+			$qs('.ux-h5pdfreader_container_footer_pages_total')
 				?.childNodes[1]?.textContent?.replace(/\s/, '') || '0'
 		);
-		const start = parseInt(
-			document.querySelector<HTMLInputElement>('.ux-h5pdfreader_container_footer_pages_in')?.value || '1'
-		);
+		const start = parseInt($qs<HTMLInputElement>('.ux-h5pdfreader_container_footer_pages_in')?.value || '1');
 		for (let index = start; index < total + 1; index++) {
-			const next = document.querySelector<HTMLElement>('.ux-h5pdfreader_container_footer_pages_next');
+			const next = $qs('.ux-h5pdfreader_container_footer_pages_next');
 			if (next) {
 				await remotePage.click(next);
 			} else {
@@ -1049,15 +1046,14 @@ async function readPPT(remotePage: RemotePage, readSpeed: number) {
 }
 
 async function readPPT_v2(remotePage: RemotePage, readSpeed: number) {
-	const reader = document.querySelector('.pdf-unit-renderer');
+	const reader = $qs('.pdf-unit-renderer');
 	if (reader) {
-		const [start, total] = document
-			.querySelector('.mooc-docs-reader__page-status')
+		const [start, total] = $qs('.mooc-docs-reader__page-status')
 			?.textContent?.split('/')
 			.map((s) => parseInt(s.trim())) || [0, 0];
 
 		for (let index = start; index < total + 1; index++) {
-			const next = document.querySelector<HTMLElement>('button[aria-label="下一页"]');
+			const next = $qs('button[aria-label="下一页"]');
 			if (next) {
 				await remotePage.click(next);
 			} else {
@@ -1080,7 +1076,7 @@ async function discussion(
 	let res = '';
 
 	if (discussionStrategy === 'max-show-up') {
-		const list = Array.from(document.querySelectorAll('.j-reply-all .f-pr .j-content'));
+		const list = $qsa('.j-reply-all .f-pr .j-content');
 		const mapping = new Map();
 		for (const item of list) {
 			mapping.set(item.textContent, (mapping.get(item.textContent) || 0) + 1);
@@ -1091,7 +1087,7 @@ async function discussion(
 		}
 		res = content;
 	} else if (discussionStrategy === 'max-fav') {
-		const list = Array.from(document.querySelectorAll('.j-reply-all .f-pr'));
+		const list = $qsa('.j-reply-all .f-pr');
 		let max = 0;
 		let maxEl = list[0] as Element | undefined;
 		for (const item of list) {
@@ -1107,25 +1103,25 @@ async function discussion(
 		}
 		res = content;
 	} else if (discussionStrategy === 'random') {
-		const list = Array.from(document.querySelectorAll('.j-reply-all .f-pr .j-content'));
+		const list = $qsa('.j-reply-all .f-pr .j-content');
 		const content = list[Math.floor(Math.random() * list.length)]?.textContent || '';
 		if (!content) {
 			$msgwc.error('读取随机评论失败！');
 		}
 		res = content;
 	} else if (discussionStrategy === 'use-newest') {
-		const content = document.querySelector('.j-reply-all .f-pr .first .j-content')?.textContent || '';
+		const content = $qs('.j-reply-all .f-pr .first .j-content')?.textContent || '';
 		if (!content) {
 			$msgwc.error('读取最新评论失败！');
 		}
 		res = content;
 	}
 
-	const p = document.querySelector<HTMLDivElement>('.j-reply-add div.ql-editor.ql-blank p');
+	const p = $qs<HTMLDivElement>('.j-reply-add div.ql-editor.ql-blank p');
 	if (p) {
 		p.innerText = res;
 		await $.sleep(1000);
-		const submit = document.querySelector('.j-reply-add .editbtn');
+		const submit = $qs('.j-reply-add .editbtn');
 		if (submit) {
 			await remotePage.click(submit);
 			$message.info('提交回复成功！');
@@ -1147,7 +1143,7 @@ async function discussion_v2(
 	}
 
 	let res = '';
-	const text_list = Array.from(document.querySelectorAll('article.soft-shell.p-5 > p'));
+	const text_list = $qsa('article.soft-shell.p-5 > p');
 	if (discussionStrategy === 'max-show-up') {
 		const mapping = new Map();
 		for (const item of text_list) {
@@ -1159,7 +1155,7 @@ async function discussion_v2(
 		}
 		res = content;
 	} else if (discussionStrategy === 'max-fav') {
-		const discussion_list = Array.from(document.querySelectorAll('article.soft-shell'));
+		const discussion_list = $qsa('article.soft-shell');
 		let max = 0;
 		let maxEl = discussion_list[0] as Element | undefined;
 		for (const item of discussion_list) {
@@ -1188,8 +1184,8 @@ async function discussion_v2(
 		res = content;
 	}
 
-	const p = document.querySelector<HTMLDivElement>('.ql-editor p');
-	const submit = document.querySelector('#forum-reply-form button[type="submit"]');
+	const p = $qs<HTMLDivElement>('.ql-editor p');
+	const submit = $qs('#forum-reply-form button[type="submit"]');
 	if (p && submit) {
 		p.innerText = res;
 		await $.sleep(1000);
@@ -1213,7 +1209,7 @@ async function networkIdleRequire(rp: RemotePage, cb: () => void | Promise<void>
 	await cb();
 	// ux-modal  ux-modal-fadeIn
 	// 探测式等待：弹窗不出现是正常情况，waitFor 超时现在会抛异常，这里吞掉并视为无弹窗
-	const modal = await waitFor(() => document.querySelector('.ux-modal_content_content'), {
+	const modal = await waitFor(() => $qs('.ux-modal_content_content'), {
 		check_period_ms: 200,
 		timeout_seconds: 1
 	}).catch(() => undefined);

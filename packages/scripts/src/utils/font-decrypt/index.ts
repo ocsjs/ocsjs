@@ -12,7 +12,7 @@
  * import { crackFont, collectChars, decryptElements, extractFontFromStyle } from '../utils/font-decrypt';
  *
  * const buffer = extractFontFromStyle(document, 'font-cxsecret');
- * const els = Array.from(document.querySelectorAll('.font-cxsecret'));
+ * const els = $qsa('.font-cxsecret');
  * const { map } = await crackFont(buffer, collectChars(els), {
  *   refTableUrl: 'https://cdn.ocsjs.com/resources/font/cx.bin'
  * });

@@ -13,7 +13,7 @@ import {
 	getOrderByChar
 } from '@ocsjs/core';
 import { crackFont, collectChars, decryptElements, extractFontFromStyle, loadRefTable } from '../utils/font-decrypt';
-import { $modal, h, $store, MessageElement, Project, Script, $el, $gm, $$el, $ui, cors, $message } from 'easy-us';
+import { $modal, h, $store, MessageElement, Project, Script, $qs, $gm, $qsa, $ui, cors, $message } from 'easy-us';
 
 import { CommonEvents, CommonProject } from './common';
 import { workNotes, volume, playbackRate, dropdownStyle } from '../utils/configs';
@@ -394,12 +394,12 @@ export const CXProject = Project.create({
 				/** iframe 跨域问题， 必须在 iframe 中执行 ， 所以脱离学习脚本运行。 */
 				if (/\/readsvr\/book\/mooc/.test(location.href)) {
 					// 26年上半学期新阅读任务点，计时翻页，达到一定时间才能翻下一页，这里等待时间然后执行翻页完成任务。
-					if (document.querySelector('#reader')) {
+					if ($qs('#reader')) {
 						// @ts-ignore
 						require(['reader'], (_reader) => {
 							waitForElement('.readerPager').then(() => {
 								setTimeout(async () => {
-									const jumper = document.querySelector<HTMLSelectElement>('#pagejump');
+									const jumper = $qs<HTMLSelectElement>('#pagejump');
 									if (_reader?.goPage && jumper) {
 										// 等待时间
 										const timing = parseInt(new URL(location.href).searchParams.get('timing')?.toString() || '60') + 3;
@@ -421,7 +421,7 @@ export const CXProject = Project.create({
 										jumper.dispatchEvent(new Event('change'));
 										console.log('已跳转封底页');
 										await $.sleep(timing * 1000);
-										Array.from(document.querySelectorAll<HTMLElement>('.readerPager'))
+										$qsa('.readerPager')
 											.filter((el) => el.style.zIndex === '101')[0]
 											.click();
 										console.log('阅读完成');
@@ -557,7 +557,7 @@ export const CXProject = Project.create({
 				setTimeout(() => {
 					clearInterval(interval);
 					// 下一页
-					const next = $el('.nodeItem.r i');
+					const next = $qs('.nodeItem.r i');
 					if (next) {
 						next.click();
 					} else {
@@ -574,7 +574,7 @@ export const CXProject = Project.create({
 
 				// 点击第一个章节
 				function startAtFirst() {
-					const texts = $$el('.course_section .chapterText');
+					const texts = $qsa('.course_section .chapterText');
 					if (texts.length) {
 						texts[0].click();
 					}
@@ -590,7 +590,7 @@ export const CXProject = Project.create({
 			hideInPanel: true,
 			async oncomplete() {
 				if (top === window) {
-					const a = document.querySelector<HTMLElement>('a[title="章节"]');
+					const a = $qs('a[title="章节"]');
 					if (a) {
 						await $.sleep(1000);
 						// 跳转到最新版本的超星
@@ -625,7 +625,7 @@ export const CXProject = Project.create({
 					// 检测是否有人脸识别
 					await waitForFaceRecognition();
 
-					const experience = document.querySelector('.experience') as HTMLElement;
+					const experience = $qs('.experience');
 					if (experience) {
 						experience.click();
 					} else {
@@ -660,7 +660,7 @@ export const CXProject = Project.create({
 			],
 			configs: { notes: workNotes },
 			async oncomplete() {
-				if ($gm.unsafeWindow.document.querySelector('.mark_info')?.textContent?.includes('不允许整卷预览')) {
+				if ($qs($gm.unsafeWindow.document, '.mark_info')?.textContent?.includes('不允许整卷预览')) {
 					$message.warn({
 						content: $ui.notes([
 							'由于当前考试禁止整卷预览，各题为独立新页面，只能一个个答题',
@@ -793,7 +793,7 @@ export const CXProject = Project.create({
 						const courseId = params.get('courseId');
 						const classId = params.get('clazzid');
 						//  进入需要进行的章节，并且当前章节未被选中
-						if ($$el(`.posCatalog_active[id="cur${chapters[0].chapterId}"]`).length === 0) {
+						if ($qsa(`.posCatalog_active[id="cur${chapters[0].chapterId}"]`).length === 0) {
 							$gm.unsafeWindow.getTeacherAjax(courseId, classId, chapters[0].chapterId);
 						}
 						await $.sleep(1000);
@@ -853,9 +853,9 @@ export const CXProject = Project.create({
 				const getCourseList = () => {
 					return [
 						// 首页推荐积分课
-						...Array.from(document.querySelectorAll<HTMLElement>('#recommend-knowledge li.list')),
+						...$qsa('#recommend-knowledge li.list'),
 						// 自选积分课
-						...Array.from(document.querySelectorAll<HTMLElement>('#knowledgeList li.list'))
+						...$qsa('#knowledgeList li.list')
 					];
 				};
 				const getCourseName = (element?: HTMLElement) => {
@@ -965,7 +965,7 @@ export const CXProject = Project.create({
 				/**
 				 * 判断学习界面是否与上次一致，不一致则为切换分类，重置索引
 				 */
-				const knowledge_filters_id = document.querySelector<any>('.filter-lists .active')?.value || 'homepage';
+				const knowledge_filters_id = $qs<any>('.filter-lists .active')?.value || 'homepage';
 				if (knowledge_filters_id !== this.cfg.study_records.knowledge_filters_id) {
 					this.cfg.study_records.knowledge_filters_id = knowledge_filters_id;
 					this.cfg.study_records.index = 0;
@@ -1092,9 +1092,7 @@ export const CXProject = Project.create({
 							if (!next) {
 								$message.info('正在寻找任务点中...');
 								// 下一页
-								const arrow = Array.from(document.querySelectorAll<HTMLElement>('.arrow')).find(
-									(e) => e.innerText.trim() === '下一页'
-								);
+								const arrow = $qsa('.arrow').find((e) => e.innerText.trim() === '下一页');
 								if (arrow) {
 									count++;
 									arrow.click();
@@ -1263,7 +1261,8 @@ function workOrExam(
 		root: '.questionLi',
 		elements: {
 			title: (root) =>
-				$$el(
+				$qsa(
+					root,
 					// 非预览模式的样式跟正常的不一样
 					!preview_mode
 						? ['.splitS-left .mark_name', '.line_wid_half.fl,.line_wid_half.fr'].join(',')
@@ -1272,8 +1271,7 @@ function workOrExam(
 								':scope > div:not(.stem_answer,.mark_answer)',
 								':scope > p',
 								'.line_wid_half.fl,.line_wid_half.fr'
-						  ].join(','),
-					root
+						  ].join(',')
 				).filter((e) => !!e.textContent?.trim()),
 			options: '.answerBg .answer_p, .textDIV, .eidtDiv',
 			type: type === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]',
@@ -1323,7 +1321,7 @@ function workOrExam(
 				return await resolver(searchInfos, elements.options as HTMLElement[], async (type, answer, option) => {
 					// 如果存在已经选择的选项
 					if (type === 'judgement' || type === 'single' || type === 'multiple') {
-						if (option?.parentElement && $$el('[class*="check_answer"]', option.parentElement).length === 0) {
+						if (option?.parentElement && $qsa(option.parentElement, '[class*="check_answer"]').length === 0) {
 							option.click();
 							await $.sleep(500);
 						}
@@ -1338,7 +1336,7 @@ function workOrExam(
 						}
 						if (option?.parentElement?.parentElement) {
 							/** 如果存在保存按钮则点击 */
-							$el('[onclick*=saveQuestion]', option?.parentElement?.parentElement)?.click();
+							$qs(option?.parentElement?.parentElement, '[onclick*=saveQuestion]')?.click();
 							await $.sleep(500);
 						}
 					}
@@ -1360,7 +1358,7 @@ function workOrExam(
 						for (let index = 0; index < elements.lineSelectBox.length; index++) {
 							const box = elements.lineSelectBox[index];
 							if (ans[index]) {
-								$el(`li[data=${ans[index]}] a`, box)?.click();
+								$qs(box, `li[data=${ans[index]}] a`)?.click();
 								await $.sleep(200);
 							}
 						}
@@ -1428,7 +1426,7 @@ function workOrExam(
 				$message.error('答题程序发生错误 : ' + err.message);
 			});
 	} else {
-		const getNextBtn = () => document.querySelector('[onclick="getTheNextQuestion(1)"]') as HTMLElement;
+		const getNextBtn = () => $qs('[onclick="getTheNextQuestion(1)"]');
 		let next = getNextBtn();
 
 		(async () => {
@@ -1528,7 +1526,7 @@ function mobilelearn(opts: CommonWorkOptions) {
 					}
 					if (option?.parentElement?.parentElement) {
 						/** 如果存在保存按钮则点击 */
-						$el('[onclick*=saveQuestion]', option?.parentElement?.parentElement)?.click();
+						$qs(option?.parentElement?.parentElement, '[onclick*=saveQuestion]')?.click();
 						await $.sleep(500);
 					}
 				}
@@ -1667,12 +1665,12 @@ async function ensureCxFontDecrypted(doc: Document = document): Promise<void> {
 const CXAnalyses = {
 	/** 是否处于闯关模式或者解锁模式 */
 	isInSpecialMode() {
-		return Array.from(top?.document.querySelectorAll('.catalog_points_sa,.catalog_points_er') || []).length !== 0;
+		return (top?.document ? $qsa(top.document, '.catalog_points_sa,.catalog_points_er') : []).length !== 0;
 	},
 	/** 是否为闯关模式，并且当前章节卡在最后一个待完成的任务点 */
 	async isStuckInBreakingMode() {
 		if (this.isInSpecialMode()) {
-			const chapter = top?.document.querySelector<HTMLElement>('.posCatalog_active');
+			const chapter = top?.document ? $qs(top.document, '.posCatalog_active') : undefined;
 			if (chapter) {
 				const id = chapter.getAttribute('id');
 				if (id) {
@@ -1700,7 +1698,7 @@ const CXAnalyses = {
 	 */
 	isInFinalTab() {
 		// 上方小节任务栏
-		const tabs = Array.from<HTMLElement>(top?.document.querySelectorAll('.prev_ul li') || []);
+		const tabs = top?.document ? $qsa(top.document, '.prev_ul li') : [];
 		if (tabs.length === 0) {
 			return true;
 		}
@@ -1708,7 +1706,7 @@ const CXAnalyses = {
 	},
 	/** 是否处于最后一个章节 */
 	isInFinalChapter() {
-		return Array.from(top?.document.querySelectorAll('.posCatalog_select') || [])
+		return (top?.document ? $qsa(top.document, '.posCatalog_select') : [])
 			.pop()
 			?.classList.contains('posCatalog_active');
 	},
@@ -1718,7 +1716,7 @@ const CXAnalyses = {
 	},
 	/** 获取所有章节信息 */
 	getChapterInfos() {
-		return Array.from(top?.document.querySelectorAll('[onclick^="getTeacherAjax"]') || []).map((el) => ({
+		return (top?.document ? $qsa(top.document, '[onclick^="getTeacherAjax"]') : []).map((el) => ({
 			element: el as HTMLElement,
 			chapterId: el.getAttribute('onclick')?.match(/\('(.*)','(.*)','(.*)'\)/)?.[3],
 			// @ts-ignore
@@ -1726,7 +1724,7 @@ const CXAnalyses = {
 		}));
 	},
 	scrollToActiveChapter() {
-		const activeChapter = top?.document.querySelector<HTMLElement>('.posCatalog_active');
+		const activeChapter = top?.document ? $qs(top.document, '.posCatalog_active') : undefined;
 		if (activeChapter) {
 			activeChapter.scrollIntoView({ behavior: 'smooth', block: 'center' });
 		}
@@ -1755,7 +1753,7 @@ const CXAnalyses = {
 	},
 	/** 检测页面是否使用字体加密 */
 	getSecretFont(doc: Document = document) {
-		return Array.from(doc.querySelectorAll('.font-cxsecret')).map((font) => {
+		return $qsa(doc, '.font-cxsecret').map((font) => {
 			// 这里吧选项按钮和文字分离，如果不分离的话 .font-cxsecret 元素下面还包含选项按钮时，替换时会吧按钮也删除掉导致选项按钮不可用
 			const after = font.querySelector('.after');
 			return after === null ? font : after;
@@ -1765,7 +1763,7 @@ const CXAnalyses = {
 	 * 检测当前章节是否完成
 	 */
 	isCurrentChapterFinished() {
-		const job = top?.document.querySelector('.posCatalog_active');
+		const job = top?.document ? $qs(top.document, '.posCatalog_active') : undefined;
 		if (job) {
 			if (job.querySelector('.icon_Completed') !== null) {
 				return true;
@@ -1810,7 +1808,7 @@ function rateHack() {
 							// 这里如果卡顿太多，尝试暂停视频，然后等待视频自动开始。
 							if (dragCount > 100) {
 								dragCount = 0;
-								$el('video')?.pause();
+								$qs<HTMLVideoElement>('video')?.pause();
 							}
 						} else {
 							_sendLog.apply(data, args);
@@ -1964,7 +1962,9 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 		if (opts.backToFirstWhenFinish) {
 			content = '已经抵达最后一个章节，10秒后返回第一个章节重新开始。';
 			setTimeout(() => {
-				top?.document.querySelector<HTMLElement>('.posCatalog_name')?.click();
+				if (top?.document) {
+					$qs(top.document, '.posCatalog_name')?.click();
+				}
 			}, 10 * 1000);
 		} else {
 			if (CXAnalyses.isFinishedAllChapters()) {
@@ -2023,10 +2023,10 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 	}
 
 	// 自动下一章（包含自动下一章的算法）
-	const curCourseId = $el<HTMLInputElement>('#curCourseId', top?.document);
-	const curChapterId = $el<HTMLInputElement>('#curChapterId', top?.document);
-	const curClazzId = $el<HTMLInputElement>('#curClazzId', top?.document);
-	const count = $$el('#prev_tab .prev_ul li', top?.document);
+	const curCourseId = $qs<HTMLInputElement>(top?.document || document, '#curCourseId');
+	const curChapterId = $qs<HTMLInputElement>(top?.document || document, '#curChapterId');
+	const curClazzId = $qs<HTMLInputElement>(top?.document || document, '#curClazzId');
+	const count = $qsa(top?.document || document, '#prev_tab .prev_ul li');
 
 	// 自动下一个小节（点击下一节）
 	if (curChapterId && curCourseId && curClazzId) {
@@ -2048,7 +2048,7 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 }
 
 function searchIFrame(root: Document) {
-	let list = Array.from(root.querySelectorAll('iframe'));
+	let list: HTMLIFrameElement[] = $qsa<HTMLIFrameElement>(root, 'iframe');
 	const result: HTMLIFrameElement[] = [];
 	while (list.length) {
 		const frame = list.shift();
@@ -2056,8 +2056,7 @@ function searchIFrame(root: Document) {
 		try {
 			if (frame && frame?.contentWindow?.document) {
 				result.push(frame);
-				const frames = frame?.contentWindow?.document.querySelectorAll('iframe');
-				list = list.concat(Array.from(frames || []));
+				list = list.concat($qsa<HTMLIFrameElement>(frame.contentWindow.document, 'iframe'));
 			}
 		} catch (e) {
 			// @ts-ignore
@@ -2158,7 +2157,7 @@ function searchJob(opts: typeof CXProject.scripts.study.cfg, searchedJobs: Job[]
 						$message.warn({ content: msg, duration: 10 });
 						$console.warn(msg);
 					} else {
-						const status = win.document.querySelector<HTMLElement>('.testTit_status');
+						const status = $qs(win.document, '.testTit_status');
 
 						// 已完成
 						if (status?.classList.contains('testTit_status_complete')) {
@@ -2330,7 +2329,7 @@ const JobRunner = {
 		return new Promise<void>((resolve, reject) => {
 			// 检测视频
 			const reloadInterval = setInterval(() => {
-				const errorDiv = doc.querySelector<HTMLElement>('.vjs-modal-dialog-content');
+				const errorDiv = $qs(doc, '.vjs-modal-dialog-content');
 				if (
 					['视频文件损坏', '网络错误导致视频下载中途失败', '视频因格式不支持', '网络的问题无法加载'].some((s) =>
 						errorDiv?.innerText.includes(s)
@@ -2484,13 +2483,13 @@ const JobRunner = {
 			root: TiMu,
 			elements: {
 				title: [
-					(root) => $el('.Zy_TItle .clearfix', root),
+					(root) => $qs(root, '.Zy_TItle .clearfix'),
 					// /** 连线题第一组 */
-					(root) => $el('.firstUlList', root),
+					(root) => $qs(root, '.firstUlList'),
 					// /** 连线题第二组 */
-					(root) => $el('.secondUlList', root),
+					(root) => $qs(root, '.secondUlList'),
 					// 共用选项题：
-					(root) => $el('.commonTm ul.mark_letter', root)
+					(root) => $qs(root, '.commonTm ul.mark_letter')
 				],
 				/**
 				 * 兼容各种选项
@@ -2552,7 +2551,7 @@ const JobRunner = {
 							}
 							if (option?.parentElement?.parentElement) {
 								/** 如果存在保存按钮则点击 */
-								$el('[onclick*=saveQuestion]', option.parentElement.parentElement)?.click();
+								$qs(option.parentElement.parentElement, '[onclick*=saveQuestion]')?.click();
 							}
 						}
 					};
@@ -2765,14 +2764,14 @@ const JobRunner = {
 	 */
 	async readPPTWithAudio(win: Window & { swiperNext?: Function }) {
 		// 关闭音视频声音
-		win.document.querySelectorAll('audio').forEach((audio) => {
+		$qsa<HTMLAudioElement>(win.document, 'audio').forEach((audio) => {
 			audio.addEventListener('play', () => {
 				audio.muted = true;
 			});
 		});
 
 		// 阅读PPT
-		const len = win.document.querySelectorAll('.swiper-container .swiper-slide').length;
+		const len = $qsa(win.document, '.swiper-container .swiper-slide').length;
 		for (let index = 0; index < len; index++) {
 			win.swiperNext?.();
 			await $.sleep(1000);
@@ -2848,7 +2847,7 @@ async function readerAndFillHandle(searchInfos: SearchInformation[], list: HTMLE
 				const item = list[index];
 				if (item) {
 					/** 获取每个小题中的准确答案选项 并点击 */
-					$el(`span.saveSingleSelect[data="${ans[index]}"]`, item)?.click();
+					$qs(item, `span.saveSingleSelect[data="${ans[index]}"]`)?.click();
 					await $.sleep(200);
 				}
 			}
@@ -2862,7 +2861,7 @@ async function readerAndFillHandle(searchInfos: SearchInformation[], list: HTMLE
 
 function hasFaceRecognition() {
 	// 人脸元素有时候 src 属性为空字符串，所以这里需要判断 src 是否为空字符串，如是则人脸识别会出现。
-	const faces = $$el<HTMLImageElement>('#fcqrimg', top?.document);
+	const faces = $qsa<HTMLImageElement>(top?.document || document, '#fcqrimg');
 	let active = false;
 	for (const face of faces) {
 		const src = face.getAttribute('src');
@@ -2875,7 +2874,7 @@ function hasFaceRecognition() {
 }
 
 function hasNewFaceRecognition() {
-	const faces = $$el<HTMLImageElement>('.chapterVideoFaceMaskDiv', top?.document);
+	const faces = $qsa<HTMLImageElement>(top?.document || document, '.chapterVideoFaceMaskDiv');
 	let active = false;
 	for (const face of faces) {
 		if (face.style.display !== 'none') {

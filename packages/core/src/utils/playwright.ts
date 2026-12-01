@@ -1,7 +1,7 @@
 import type { Page } from 'playwright-core';
 import { request } from '../core/utils';
 import { $ } from './common';
-import { $elements, $message } from 'easy-us';
+import { $elements, $message, $qs } from 'easy-us';
 
 export type Base64 = string;
 
@@ -249,7 +249,7 @@ export class RemotePlaywright {
 							]
 						};
 					} else if (typeof args[0] === 'string') {
-						const el = document.querySelector(args[0]) as HTMLElement;
+						const el = $qs(args[0]);
 						if (el) {
 							await scrollToElement(el);
 							// 显示鼠标位置

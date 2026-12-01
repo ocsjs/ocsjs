@@ -6,7 +6,7 @@ import {
 	WorkUploadType,
 	AnswerWrapperHandlerConfig
 } from '@ocsjs/core';
-import { $message, h, $gm, $store, Project, Script, $modal, $ui, MessageElement, cors } from 'easy-us';
+import { $message, h, $gm, $store, Project, Script, $modal, $ui, MessageElement, cors, $qsa } from 'easy-us';
 import type { AnswererWrapper } from '@ocsjs/core';
 import { CXProject, ICourseProject, IcveMoocProject, YKTProject, ZHSProject, ZJYProject } from '../index';
 import { BackgroundProject } from './background';
@@ -140,7 +140,7 @@ const state = {
 		 */
 		questionPositionSyncHandler: {
 			cx: (index: number) => {
-				const el = document.querySelectorAll<HTMLElement>('[id*="sigleQuestionDiv"], .questionLi')?.item(index);
+				const el = $qsa('[id*="sigleQuestionDiv"], .questionLi')[index];
 				if (el) {
 					window.scrollTo({
 						top: el.getBoundingClientRect().top + window.pageYOffset - 50,
@@ -149,46 +149,34 @@ const state = {
 				}
 			},
 			'zhs-gxk': (index: number) => {
-				document.querySelectorAll<HTMLElement>('.answerCard_list ul li').item(index)?.click();
+				$qsa('.answerCard_list ul li')[index]?.click();
 			},
 			'zhs-xnk': (index: number) => {
-				document.querySelectorAll<HTMLElement>('.jobclassallnumber-div li[questionid]').item(index)?.click();
+				$qsa('.jobclassallnumber-div li[questionid]')[index]?.click();
 			},
 			'zhs-smart': (index: number) => {
-				document.querySelectorAll<HTMLElement>('[role="treeitem"] .font-sec-style-node').item(index)?.click();
+				$qsa('[role="treeitem"] .font-sec-style-node')[index]?.click();
 			},
 			'zhs-fusion': (index: number) => {
-				document.querySelectorAll<HTMLElement>('.right-box .list .item').item(index)?.click();
+				$qsa('.right-box .list .item')[index]?.click();
 			},
 			'zhs-hike': (index: number) => {
-				document.querySelectorAll<HTMLElement>('.q_main_right .card_ul .card_li').item(index)?.click();
+				$qsa('.q_main_right .card_ul .card_li')[index]?.click();
 			},
 			'zhs-hike-answer-training': (index: number) => {
-				document
-					.querySelectorAll<HTMLElement>('.base-question-component')
-					.item(index)
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				$qsa('.base-question-component')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			},
 			icve: (index: number) => {
-				document.querySelectorAll<HTMLElement>(`.sheet_nums [id*="sheetSeq"]`).item(index)?.click();
+				$qsa(`.sheet_nums [id*="sheetSeq"]`)[index]?.click();
 			},
 			zjy: (index: number) => {
-				document
-					.querySelectorAll<HTMLElement>('.subjectDet')
-					.item(index)
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				$qsa('.subjectDet')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			},
 			icourse: (index: number) => {
-				document
-					.querySelectorAll<HTMLElement>('.u-questionItem,[class*=questionBody]')
-					.item(index)
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				$qsa('.u-questionItem,[class*=questionBody]')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			},
 			yuketang_exam: (index: number) => {
-				document
-					.querySelectorAll<HTMLElement>('.exercise-item')
-					.item(index)
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				$qsa('.exercise-item')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			}
 		}
 	},
