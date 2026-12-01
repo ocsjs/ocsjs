@@ -109,9 +109,7 @@ export const YKTProject = Project.create({
 			async oncomplete() {
 				// ===================================== PPT ==================================
 				$message.info('正在学习PPT中，请耐心等待...');
-				for (const item of Array.from<HTMLElement>(document.querySelectorAll('.swiper-container .container')).filter(
-					(el) => !!el.querySelector('.noRead')
-				)) {
+				for (const item of $qsa('.swiper-container .container').filter((el) => !!el.querySelector('.noRead'))) {
 					await $.sleep(1000);
 					item.click();
 				}
@@ -206,9 +204,8 @@ export const YKTProject = Project.create({
 					}, 200)
 				);
 
-				const getJobs = () => Array.from(document.querySelectorAll<HTMLElement>('div.leaf-item'));
-				const getJobName = () =>
-					document.querySelector('.leaf-item.is-active .leaf-item-title')?.textContent || '未知任务点';
+				const getJobs = () => $qsa('div.leaf-item');
+				const getJobName = () => $qs('.leaf-item.is-active .leaf-item-title')?.textContent || '未知任务点';
 				const getJobTag = (el: HTMLElement) => (el.querySelector('.leaf-item-tag')?.textContent || '').trim();
 
 				const getNextJob = () => {
@@ -236,11 +233,11 @@ export const YKTProject = Project.create({
 
 				// 现在界面会自动展开，无需手动展开章节，下列代码已废弃
 				// 展开5次章节，确保所有章节都被展开
-				// const max_level = 5;
-				// for (let i = 0; i < max_level; i++) {
-				// 	document.querySelectorAll<HTMLElement>('.nav-item-title:not(.is-expand )').forEach((el) => el.click());
-				// 	await $.sleep(100);
-				// }
+				const max_level = 5;
+				for (let i = 0; i < max_level; i++) {
+					document.querySelectorAll<HTMLElement>('.expand-icon:not(.is-expanded)').forEach((el) => el.click());
+					await $.sleep(1000);
+				}
 
 				const study = async () => {
 					try {
@@ -259,7 +256,7 @@ export const YKTProject = Project.create({
 							$msgwc.info('即将开始视频学习：' + getJobName());
 
 							// AI数字人视频 （自动阅读）
-							if (document.querySelector('.digital-human-video-element-selector')) {
+							if ($qs('.digital-human-video-element-selector')) {
 								await ai_watch({
 									volume: this.cfg.volume,
 									playbackRate: this.cfg.playbackRate
@@ -287,9 +284,9 @@ export const YKTProject = Project.create({
 							// 作业任务点：题目在 iframe（#iframeExerciseId -> /v2/web/iframe-exercise）内，
 							// 与主页面同源，可通过 contentDocument 访问
 							if (this.cfg.problemWork) {
-								const exerciseIframe = $qs('.detail-container .lms-graph-exercise iframe[class*=test]') as
-									| HTMLIFrameElement
-									| undefined;
+								const exerciseIframe = $qs(
+									'.detail-container .lms-graph-exercise iframe[class*=test]'
+								) as HTMLIFrameElement | null;
 								if (!exerciseIframe) {
 									$msgwc.warn('作业任务点结构未识别（缺少 iframe');
 								} else if (!exerciseIframe.contentDocument) {
@@ -299,7 +296,9 @@ export const YKTProject = Project.create({
 									// 等 iframe 内题目区域渲染；waitFor 超时现在会抛异常，这里吞掉并视为加载失败，跳过自动答题
 									const questionRoot = await waitForElement(
 										() =>
-											exerciseIframe.contentDocument?.querySelector<HTMLElement>('.container-problem .subject-item'),
+											exerciseIframe.contentDocument
+												? $qs(exerciseIframe.contentDocument, selectors.question.container)
+												: undefined,
 										{ timeout_seconds: 20, check_period_ms: 200 }
 									).catch(() => undefined);
 									if (!questionRoot) {
@@ -353,7 +352,7 @@ export const YKTProject = Project.create({
 			async onhistorychanged(type, ...args) {
 				if (type !== 'pushed') return;
 
-				await waitForElement('.exam-main--content .subject-item');
+				await waitForElement(selectors.exam.question);
 				commonWork({
 					mount_script: this,
 					workerProvider: (opts) => examination(opts)
@@ -418,8 +417,96 @@ async function autoCommentYktForum(forum: HTMLElement, discussMode: 'random' | '
 	await $.sleep(1000);
 }
 
-/** 雨课堂加密文字元素选择器（平台统一用此类标记密文） */
-const YKT_ENCRYPTED_SELECTOR = '.xuetangx-com-encrypted-font';
+/**
+ * 雨课堂作业/考试页面选择器汇总（兼容新旧页面结构）。
+ *
+ * 旧作业页为 .problem-box/.container-problem/.problems-aside 体系；
+ * 2026-12 新版作业页切换为考试组件体系（.exam-aside/.exam-main，参考 exam.html）。
+ * 后续新增/变更页面结构时只改这里。
+ */
+const selectors = {
+	/** 字体解密相关（平台用密文类标记加密文字，解密后改标防止二次解密） */
+	font: {
+		/** 加密文字元素 */
+		encrypted: '.xuetangx-com-encrypted-font',
+		/** 解密中标记 */
+		decrypting: '.xuetangx-com-font-decrypting',
+		/** 解密完成标记 */
+		decrypted: '.xuetangx-com-font-decrypted',
+		/** 解密失败标记 */
+		decryptFailed: '.xuetangx-com-font-decrypt-failed'
+	},
+	/** 左侧题号导航（旧 .problems-aside/.J_order，2026-12 新版 .exam-aside） */
+	nav: {
+		/** 题号元素 */
+		item: '.problems-aside .subject-item.J_order, .exam-aside .subject-item',
+		/** 题号序号属性（旧 data-order，新版 examasideclosesubjectitem），按顺序取值 */
+		orderAttrs: ['data-order', 'examasideclosesubjectitem'] as const,
+		/** 提交状态图标（success=已提交正确，danger=已提交错误） */
+		statusIcon: '.icon-status',
+		/** 提交文本状态（如"未批改"，已作答待批改） */
+		statusText: '.text-status'
+	},
+	/** 题目区域 */
+	question: {
+		/** 题目容器（旧 .container-problem，新版考试组件 .exam-main--content） */
+		container: '.container-problem .subject-item, .exam-main--content .subject-item',
+		/** 题干正文容器（旧 .problem-body，新版 .item-body），限定在题目主区域 */
+		body: '.container-problem .problem-body, .exam-main--content .item-body, .exam-main .item-body',
+		/** 题型文本（如 "4.单选题(1分)"） */
+		type: '.item-type',
+		/** 答题器题干元素：选择题/主观题 */
+		titleBody: '.problem-body',
+		/** 答题器题干兜底：填空题题干与空格混排在 .item-body 的第一个 div */
+		titleBodyFallback: '.item-body > div'
+	},
+	/** 提交按钮（旧 .problem-box，新版 .exam 体系，以及新版自研 rain-btn），使用时按"提交"文本过滤 */
+	submit: {
+		button:
+			'.problem-box button.el-button--primary, .exam button.el-button--primary, .problem-box .student-problem-footer__action .rain-btn.student-action-button'
+	},
+	/** 作答输入元素 */
+	input: {
+		/** 横线填空题输入框 */
+		blank: 'input.blank-item-dynamic, input[placeholder="输入答案"]',
+		/** 选择题选项 label（element-ui radio/checkbox） */
+		optionLabel: 'ul[class*="list-unstyled"] li label',
+		/** 选项文本容器（去掉 A/B/C/D 字母与勾选框） */
+		optionText: '.radioText, .checkboxText',
+		/** 选项选中标记：element-ui 的 is-checked */
+		checkedClass: 'is-checked',
+		/** 选项选中标记：自定义勾选图标（考试页） */
+		checkIcon: '.el-icon-check',
+		/** 主观题 UEditor 富文本编辑器 iframe */
+		ueditor: 'iframe[id^="ueditor_"]',
+		/** 简答原生 textarea */
+		textarea: 'textarea'
+	},
+	/** 考试页（整卷渲染，参考 exam.html） */
+	exam: {
+		/** 题目容器 */
+		question: '.exam-main--content .subject-item',
+		/** 题干标题（含 exam-font 加密类） */
+		title: ['h3', 'h4', 'h5', 'h6'].map((h) => `${h}.clearfix.exam-font`).join(','),
+		/** 选项 li（单选/判断/多选） */
+		option: 'ul.list-unstyled li, ul.list-inline.list-unstyled-radio li, ul.list-unstyled.list-unstyled-checkbox li'
+	},
+	/** 平台风控验证码 */
+	captcha: '#homework-automation-risk-challenge',
+	/** 作业确认弹窗（切题未保存提示） */
+	confirmDialog: '.homework-problem-change-guard-dialog,.homework-problem-batch-submit-dialog'
+} as const;
+
+/** 取题号序号：按 selectors.nav.orderAttrs 顺序取值（旧 data-order，新 examasideclosesubjectitem） */
+function getYktNavOrder(el: HTMLElement): string {
+	for (const attr of selectors.nav.orderAttrs) {
+		const v = el.getAttribute(attr);
+		if (v !== null) {
+			return v;
+		}
+	}
+	return '';
+}
 
 /**
  * 各字体的解密器实例（懒创建）。
@@ -460,8 +547,8 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 	// 正文已渲染且连续多次轮询均无密文：本题无加密文字（如纯公式题），提前放行，
 	// 迟到的密文仍由下方 watchElements 监听器兜底解密
 	let noCipherStable = 0;
-	while (!doc.querySelector(YKT_ENCRYPTED_SELECTOR) && Date.now() - waitStart < 3000) {
-		const bodyRendered = !!doc.querySelector('.container-problem .problem-body, .exam-body, .subject-item');
+	while (!doc.querySelector(selectors.font.encrypted) && Date.now() - waitStart < 3000) {
+		const bodyRendered = !!doc.querySelector(`${selectors.question.body}, .exam-body, .subject-item`);
 		noCipherStable = bodyRendered ? noCipherStable + 1 : 0;
 		if (noCipherStable >= 3) {
 			$console.log('题目已渲染且未检测到加密文字，跳过初始解密等待。');
@@ -469,7 +556,7 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 		}
 		await $.sleep(200);
 	}
-	if (!doc.querySelector(YKT_ENCRYPTED_SELECTOR)) {
+	if (!doc.querySelector(selectors.font.encrypted)) {
 		$console.log('暂未检测到加密文字，将持续监听页面变化。');
 		dec_msg?.remove();
 	}
@@ -479,21 +566,21 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 		// 只处理仍带加密标记的元素，并在任何异步操作【之前】改标为"解密中"：
 		// 并发的重复调用（监听器/主动解密）会把这些元素过滤掉，
 		// 否则【已解密的明文】会被再次过映射表（双重解密必然产生乱码）
-		els = els.filter((el) => el.classList.contains('xuetangx-com-encrypted-font'));
+		els = els.filter((el) => el.classList.contains(selectors.font.encrypted.replace('.', '')));
 		if (els.length === 0) {
 			return;
 		}
 		for (const el of els) {
-			el.classList.remove('xuetangx-com-encrypted-font');
-			el.classList.add('xuetangx-com-font-decrypting');
+			el.classList.remove(selectors.font.encrypted.replace('.', ''));
+			el.classList.add(selectors.font.decrypting.replace('.', ''));
 		}
 
 		// 解密失败的元素做失败标记（fail-open）：
 		// 文字按原样（密文）保留，避免残留导致就绪判定每题白等超时
 		const markFailed = (groupEls: HTMLElement[]) => {
 			for (const el of groupEls) {
-				el.classList.remove('xuetangx-com-font-decrypting');
-				el.classList.add('xuetangx-com-font-decrypt-failed');
+				el.classList.remove(selectors.font.decrypting.replace('.', ''));
+				el.classList.add(selectors.font.decryptFailed.replace('.', ''));
 			}
 		};
 
@@ -567,8 +654,8 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 				// 解密后必须移除加密字体类：元素文本已还原为明文，
 				// 继续用加密字体渲染会显示成错误的字形
 				for (const el of groupEls) {
-					el.classList.remove('xuetangx-com-font-decrypting');
-					el.classList.add('xuetangx-com-font-decrypted');
+					el.classList.remove(selectors.font.decrypting.replace('.', ''));
+					el.classList.add(selectors.font.decrypted.replace('.', ''));
 				}
 				if (firstDecrypt) {
 					firstDecrypt = false;
@@ -587,7 +674,7 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 	// 当前文档的解密处理器（供主动解密调用）
 	activeDecryptHandler = decryptEls;
 	// 监听 DOM：初始内容 + 题目切换等动态渲染出的加密文字自动增量解密
-	fontWatchController = watchElements(doc, YKT_ENCRYPTED_SELECTOR, (found) => enqueueYktDecrypt(found));
+	fontWatchController = watchElements(doc, selectors.font.encrypted, (found) => enqueueYktDecrypt(found));
 	$console.log('字体动态解密已启动。');
 }
 
@@ -614,7 +701,7 @@ function enqueueYktDecrypt(els: HTMLElement[]): Promise<void> {
  */
 async function decryptYktNow(doc: Document): Promise<void> {
 	await ensureYktFontDecrypt(doc);
-	const els = Array.from(doc.querySelectorAll<HTMLElement>(YKT_ENCRYPTED_SELECTOR));
+	const els = Array.from(doc.querySelectorAll<HTMLElement>(selectors.font.encrypted));
 	if (els.length) {
 		await enqueueYktDecrypt(els);
 	}
@@ -673,7 +760,8 @@ function parseYktQuestionType(typeText: string): 'single' | 'multiple' | 'judgem
 
 /** 当前激活题目的标识（题号+题型，如 "4.单选题(1分)"），用于检测切题与防死循环 */
 function currentYktQuestionMarker(doc: Document): string {
-	return doc.querySelector('.container-problem .subject-item .item-type')?.textContent?.replace(/\s+/g, '') ?? '';
+	// 用 :is() 避免并集选择器中 .item-type 只作用于最后一项的问题
+	return doc.querySelector(`:is(${selectors.question.container}) .item-type`)?.textContent?.replace(/\s+/g, '') ?? '';
 }
 
 /**
@@ -719,20 +807,20 @@ async function submitYktCurrentQuestion(doc: Document, order: string): Promise<b
 	 *  注意必须用题号定位：提交成功后平台会自动切到下一题，active 已变化。
 	 *  选择题等显示 .icon-status 图标；主观题提交后显示"未批改"文本状态（无图标）。 */
 	const hasStatusMark = () => {
-		const item = doc.querySelector(`.problems-aside .subject-item.J_order[data-order="${order}"]`);
+		// 兼容新旧导航结构（旧 data-order / 新 examasideclosesubjectitem）
+		const item = Array.from(doc.querySelectorAll<HTMLElement>(selectors.nav.item)).find(
+			(el) => getYktNavOrder(el) === order
+		);
 		return (
-			!!item?.querySelector('.icon-status') || !!item?.querySelector('.text-status')?.textContent?.includes('未批改')
+			!!item?.querySelector(selectors.nav.statusIcon) ||
+			!!item?.querySelector(selectors.nav.statusText)?.textContent?.includes('未批改')
 		);
 	};
 	// 实测发现偶发"点击提交但未生效"（按钮恢复可用但无完成标记），需要重试
 	for (let attempt = 0; attempt < 2; attempt++) {
 		// 提交按钮可能会出现额外文本，例如（剩余 x 次 提交）
-		// 兼容旧版 Element-UI button.el-button--primary 与新版自研 div.rain-btn.student-action-button
-		const submitBtn = Array.from(
-			doc.querySelectorAll<HTMLElement>(
-				'.problem-box button.el-button--primary, .problem-box .student-problem-footer__action .rain-btn.student-action-button'
-			)
-		).find((b) => {
+		// 兼容旧版 Element-UI button.el-button--primary 与新版自研 div.rain-btn.student-action-button（选择器见 selectors.submit.button）
+		const submitBtn = Array.from(doc.querySelectorAll<HTMLElement>(selectors.submit.button)).find((b) => {
 			const disabled =
 				Boolean((b as HTMLButtonElement).disabled) ||
 				b.classList.contains('is-disabled') ||
@@ -784,10 +872,11 @@ async function waitYktQuestionReady(prevMarker: string | null, doc: Document, ti
 		await decryptYktNow(doc);
 		// 纯公式/图片题题干没有文本（仅 img.kfformula 等），图片也算有效内容，
 		// 否则会一直误判"正文未渲染"而等待到超时
-		const body = doc.querySelector('.container-problem .problem-body');
+		const body = doc.querySelector(selectors.question.body);
 		const hasContent = !!body?.textContent?.trim() || !!body?.querySelector('img');
 		const hasCipher = !!doc.querySelector(
-			`.container-problem ${YKT_ENCRYPTED_SELECTOR}, .container-problem .xuetangx-com-font-decrypting`
+			`.container-problem ${selectors.font.encrypted}, .container-problem ${selectors.font.decrypting}, ` +
+				`.exam-main ${selectors.font.encrypted}, .exam-main ${selectors.font.decrypting}`
 		);
 		if (hasContent && !hasCipher) {
 			stable++;
@@ -811,9 +900,6 @@ async function waitYktQuestionReady(prevMarker: string | null, doc: Document, ti
  * 流程（参考 zhs.ts 校内学分课 xnkWork 的逐题作答模式）：
  *   确保字体解密启动 -> 等题目渲染+解密 -> 搜题作答 -> 点"下一题" -> 循环
  */
-/** 横线填空题的答案输入框选择器（class 为主，placeholder 兜底） */
-const YKT_BLANK_INPUT_SELECTOR = 'input.blank-item-dynamic, input[placeholder="输入答案"]';
-
 /**
  * 克隆题目元素用于文本提取，并将新版公式图片还原为 LaTeX 文本。
  *
@@ -840,7 +926,7 @@ function cloneYktForTextExtract(el: HTMLElement): HTMLElement {
  */
 function extractYktTitleText(el: HTMLElement): string {
 	const clone = cloneYktForTextExtract(el);
-	for (const input of Array.from(clone.querySelectorAll(YKT_BLANK_INPUT_SELECTOR))) {
+	for (const input of Array.from(clone.querySelectorAll(selectors.input.blank))) {
 		input.replaceWith('____');
 	}
 	return extractTextWithImages(clone).text;
@@ -879,7 +965,7 @@ function createYktAnswerWorker({
 		if (input?.value === 'false') {
 			return '错';
 		}
-		const textEl = option.querySelector('.radioText, .checkboxText');
+		const textEl = option.querySelector(selectors.input.optionText);
 		// 经克隆提取：选项中的 kfformula 公式图片同样还原为 LaTeX 文本
 		return extractTextWithImages(cloneYktForTextExtract((textEl as HTMLElement) ?? option)).text;
 	};
@@ -906,24 +992,24 @@ function createYktAnswerWorker({
 			// 题干：选择题/主观题为 .problem-body；填空题的题干与空格输入框混排在
 			// .item-body 的第一个 div 中（无 .problem-body），取该容器兜底
 			title: (root) => {
-				const pb = $qsa(root as HTMLElement, '.problem-body');
-				return pb.length ? pb : $qsa(root as HTMLElement, '.item-body > div').slice(0, 1);
+				const pb = $qsa(root as HTMLElement, selectors.question.titleBody);
+				return pb.length ? pb : $qsa(root as HTMLElement, selectors.question.titleBodyFallback).slice(0, 1);
 			},
-			type: '.item-type',
+			type: selectors.question.type,
 			options: (root) => {
 				// 选择题为选项 label（element-ui radio/checkbox）
-				const labels = $qsa(root, 'ul[class*="list-unstyled"] li label');
+				const labels = $qsa(root, selectors.input.optionLabel);
 				if (labels.length) {
 					return labels;
 				}
 				// 主观题为 UEditor 富文本编辑器（iframe 作为填充目标）；
 				// 填空题为横线输入框（blank-item-dynamic / placeholder="输入答案"）；简答为原生 textarea
-				const editors = $qsa(root, 'iframe[id^="ueditor_"]');
+				const editors = $qsa(root, selectors.input.ueditor);
 				if (editors.length) {
 					return editors;
 				}
-				const blanks = $qsa(root, YKT_BLANK_INPUT_SELECTOR);
-				return blanks.length ? blanks : $qsa(root, 'textarea');
+				const blanks = $qsa(root, selectors.input.blank);
+				return blanks.length ? blanks : $qsa(root, selectors.input.textarea);
 			}
 		},
 		thread: thread ?? 1,
@@ -955,7 +1041,7 @@ function createYktAnswerWorker({
 						// element-ui：is-checked / input.checked 表示已选中，避免重复点击导致取消选择
 						if (
 							option &&
-							!option.classList.contains('is-checked') &&
+							!option.classList.contains(selectors.input.checkedClass) &&
 							(option.querySelector('input') as HTMLInputElement | null)?.checked !== true
 						) {
 							option.click();
@@ -1014,7 +1100,7 @@ function createYktAnswerWorker({
  */
 async function waitYktCaptcha(doc: Document): Promise<void> {
 	// 作业在 iframe 内，优先在 doc 中查找；兜底顶层 document
-	const getCaptcha = () => doc.querySelector('#homework-automation-risk-challenge');
+	const getCaptcha = () => doc.querySelector(selectors.captcha);
 	if (!getCaptcha()) {
 		return;
 	}
@@ -1045,9 +1131,7 @@ async function waitYktCaptcha(doc: Document): Promise<void> {
  */
 async function waitYktWorkConfirmDialog(doc: Document): Promise<void> {
 	const getDialog = () => {
-		const els = Array.from(
-			doc.querySelectorAll<HTMLElement>('.homework-problem-change-guard-dialog,.homework-problem-batch-submit-dialog')
-		);
+		const els = Array.from(doc.querySelectorAll<HTMLElement>(selectors.confirmDialog));
 		if (
 			els.some(
 				(e) => e?.parentElement?.classList.contains('el-dialog__wrapper') && e?.parentElement.style.display !== 'none'
@@ -1096,11 +1180,11 @@ async function runYktAnswerLoop(
 	//   1. 含 .icon-status 图标标记（success=已提交且正确，danger=已提交但错误）
 	//   2. 含"未批改"文本状态（.text-status，已作答待批改——无 .icon-status，需按文本排除）
 	const getUnfinishedNavItems = () =>
-		Array.from(doc.querySelectorAll<HTMLElement>('.problems-aside .subject-item.J_order')).filter((el) => {
-			if (el.querySelector('.icon-status')) {
+		Array.from(doc.querySelectorAll<HTMLElement>(selectors.nav.item)).filter((el) => {
+			if (el.querySelector(selectors.nav.statusIcon)) {
 				return false;
 			}
-			if (el.querySelector('.text-status')?.textContent?.includes('未批改')) {
+			if (el.querySelector(selectors.nav.statusText)?.textContent?.includes('未批改')) {
 				return false;
 			}
 			return true;
@@ -1119,9 +1203,7 @@ async function runYktAnswerLoop(
 			break;
 		}
 		// 每轮重新计算未完成列表（提交后平台会更新状态标记）
-		const unfinished = getUnfinishedNavItems().filter(
-			(el) => !processedOrders.has(el.getAttribute('data-order') ?? '')
-		);
+		const unfinished = getUnfinishedNavItems().filter((el) => !processedOrders.has(getYktNavOrder(el)));
 		if (unfinished.length === 0) {
 			completedAll = true;
 			break;
@@ -1145,13 +1227,13 @@ async function runYktAnswerLoop(
 		if (marker) {
 			processedMarkers.add(marker);
 		}
-		const order = target.getAttribute('data-order') ?? '';
+		const order = getYktNavOrder(target);
 		processedOrders.add(order);
 		// 刷新题目容器引用（doWork 每次调用都重新读取 root 数组）
 		questionRootRef.splice(
 			0,
 			questionRootRef.length,
-			...Array.from(doc.querySelectorAll<HTMLElement>('.container-problem .subject-item'))
+			...Array.from(doc.querySelectorAll<HTMLElement>(selectors.question.container))
 		);
 		if (questionRootRef.length === 0) {
 			break;
@@ -1219,7 +1301,7 @@ async function watch(options: { volume: number; playbackRate: number }) {
 		await $.sleep(1000);
 
 		// 这里无法通过直接修改数值来修改倍速和音量，需要调用播放器的接口来修改
-		const video_vue_data = document.querySelector<any>('.xtplayer')?.__vue__;
+		const video_vue_data = $qs<any>('.xtplayer')?.__vue__;
 		if (video_vue_data) {
 			video_vue_data.player.options.speed.value = parseFloat(options.playbackRate.toString());
 			video_vue_data.player.options.volume.value = options.volume;
@@ -1404,25 +1486,20 @@ function examination(opts: CommonWorkOptions) {
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: '.exam-main--content .subject-item',
+		root: selectors.exam.question,
 		elements: {
-			title: ['h3', 'h4', 'h5', 'h6'].map((h) => `${h.trim()}.clearfix.exam-font`).join(','),
-			options: [
-				// 单选题
-				'ul.list-unstyled li',
-				// 判断题
-				'ul.list-inline.list-unstyled-radio li',
-				'ul.list-unstyled.list-unstyled-checkbox li'
-			].join(', '),
+			title: selectors.exam.title,
+			// 单选题/判断题/多选题选项统一由 selectors.exam.option 覆盖
+			options: selectors.exam.option,
 			textareas: (root) => {
 				// 主观题为 UEditor 富文本编辑器（iframe 作为填充目标）；
 				// 填空题为横线输入框（blank-item-dynamic / placeholder="输入答案"）；简答为原生 textarea
-				const editors = $qsa(root, 'iframe[id^="ueditor_"]');
+				const editors = $qsa(root, selectors.input.ueditor);
 				if (editors.length) {
 					return editors;
 				}
-				const blanks = $qsa(root, YKT_BLANK_INPUT_SELECTOR);
-				return blanks.length ? blanks : $qsa(root, 'textarea');
+				const blanks = $qsa(root, selectors.input.blank);
+				return blanks.length ? blanks : $qsa(root, selectors.input.textarea);
 			}
 		},
 		thread: opts.thread ?? 1,
@@ -1445,7 +1522,7 @@ function examination(opts: CommonWorkOptions) {
 			// 在非预览模式下会出现多个干扰项 type，这里提取正确的
 
 			const type: QuestionTypes = (() => {
-				const cl = ctx?.root?.querySelector('.item-type')?.textContent?.trim() || '';
+				const cl = ctx?.root?.querySelector(selectors.question.type)?.textContent?.trim() || '';
 				return cl.includes('单选题')
 					? 'single'
 					: cl.includes('多选题')
@@ -1462,7 +1539,10 @@ function examination(opts: CommonWorkOptions) {
 				const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
 				return await resolver(searchInfos, elements.options as HTMLElement[], async (type, answer, option) => {
 					const label = option.querySelector('label');
-					if (!label?.classList.contains('is-checked') && !option.querySelector('.el-icon-check')) {
+					if (
+						!label?.classList.contains(selectors.input.checkedClass) &&
+						!option.querySelector(selectors.input.checkIcon)
+					) {
 						label?.click();
 						await $.sleep(500);
 					}
