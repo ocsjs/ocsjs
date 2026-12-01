@@ -1,4 +1,4 @@
-import { $, $elements, Project, Script, $message, $modal, $el, $$el, $ui } from 'easy-us';
+import { $, $elements, Project, Script, $message, $modal, $qs, $qsa, $ui } from 'easy-us';
 import {
 	OCSWorker,
 	StringUtils,
@@ -236,11 +236,11 @@ export const YKTProject = Project.create({
 
 				// 现在界面会自动展开，无需手动展开章节，下列代码已废弃
 				// 展开5次章节，确保所有章节都被展开
-				const max_level = 5;
-				for (let i = 0; i < max_level; i++) {
-					document.querySelectorAll<HTMLElement>('.nav-item-title:not(.is-expand )').forEach((el) => el.click());
-					await $.sleep(100);
-				}
+				// const max_level = 5;
+				// for (let i = 0; i < max_level; i++) {
+				// 	document.querySelectorAll<HTMLElement>('.nav-item-title:not(.is-expand )').forEach((el) => el.click());
+				// 	await $.sleep(100);
+				// }
 
 				const study = async () => {
 					try {
@@ -287,7 +287,7 @@ export const YKTProject = Project.create({
 							// 作业任务点：题目在 iframe（#iframeExerciseId -> /v2/web/iframe-exercise）内，
 							// 与主页面同源，可通过 contentDocument 访问
 							if (this.cfg.problemWork) {
-								const exerciseIframe = $el('.detail-container .lms-graph-exercise iframe[class*=test]') as
+								const exerciseIframe = $qs('.detail-container .lms-graph-exercise iframe[class*=test]') as
 									| HTMLIFrameElement
 									| undefined;
 								if (!exerciseIframe) {
@@ -906,24 +906,24 @@ function createYktAnswerWorker({
 			// 题干：选择题/主观题为 .problem-body；填空题的题干与空格输入框混排在
 			// .item-body 的第一个 div 中（无 .problem-body），取该容器兜底
 			title: (root) => {
-				const pb = $$el('.problem-body', root as HTMLElement);
-				return pb.length ? pb : $$el('.item-body > div', root as HTMLElement).slice(0, 1);
+				const pb = $qsa(root as HTMLElement, '.problem-body');
+				return pb.length ? pb : $qsa(root as HTMLElement, '.item-body > div').slice(0, 1);
 			},
 			type: '.item-type',
 			options: (root) => {
 				// 选择题为选项 label（element-ui radio/checkbox）
-				const labels = $$el('ul[class*="list-unstyled"] li label', root);
+				const labels = $qsa(root, 'ul[class*="list-unstyled"] li label');
 				if (labels.length) {
 					return labels;
 				}
 				// 主观题为 UEditor 富文本编辑器（iframe 作为填充目标）；
 				// 填空题为横线输入框（blank-item-dynamic / placeholder="输入答案"）；简答为原生 textarea
-				const editors = $$el('iframe[id^="ueditor_"]', root);
+				const editors = $qsa(root, 'iframe[id^="ueditor_"]');
 				if (editors.length) {
 					return editors;
 				}
-				const blanks = $$el(YKT_BLANK_INPUT_SELECTOR, root);
-				return blanks.length ? blanks : $$el('textarea', root);
+				const blanks = $qsa(root, YKT_BLANK_INPUT_SELECTOR);
+				return blanks.length ? blanks : $qsa(root, 'textarea');
 			}
 		},
 		thread: thread ?? 1,
@@ -1417,12 +1417,12 @@ function examination(opts: CommonWorkOptions) {
 			textareas: (root) => {
 				// 主观题为 UEditor 富文本编辑器（iframe 作为填充目标）；
 				// 填空题为横线输入框（blank-item-dynamic / placeholder="输入答案"）；简答为原生 textarea
-				const editors = $$el('iframe[id^="ueditor_"]', root);
+				const editors = $qsa(root, 'iframe[id^="ueditor_"]');
 				if (editors.length) {
 					return editors;
 				}
-				const blanks = $$el(YKT_BLANK_INPUT_SELECTOR, root);
-				return blanks.length ? blanks : $$el('textarea', root);
+				const blanks = $qsa(root, YKT_BLANK_INPUT_SELECTOR);
+				return blanks.length ? blanks : $qsa(root, 'textarea');
 			}
 		},
 		thread: opts.thread ?? 1,
