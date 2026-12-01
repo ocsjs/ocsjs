@@ -9,7 +9,8 @@ import {
 	studyCenterConfigs,
 	stopTime,
 	switchMode,
-	skipStudyTimeWarnDialog
+	skipStudyTimeWarnDialog,
+	hikePlaybackRate
 } from '../utils/zhs.configs';
 import {
 	migrateZhsStudyConfigs,
@@ -651,15 +652,25 @@ class HikeV2 extends StudyVideoH5 implements ZHSProcessor {
 		return document.querySelectorAll('.el-tree-node')?.length > 0;
 	}
 
-	getNext(opts: { restudy: boolean }) {
-		const jobs = Array.from(document.querySelectorAll<HTMLElement>('.el-tree-node')).filter(
+	getJobs() {
+		return Array.from(document.querySelectorAll<HTMLElement>('.el-tree-node')).filter(
 			(e) => e.querySelector('.el-tree-node__children')?.children.length === 0
 		);
+	}
+
+	getNext(opts: { restudy: boolean }) {
+		const jobs = this.getJobs();
 		const current_index = jobs.findIndex((job) => job.classList.contains('is-current'));
 		return jobs.find((job, i) => {
 			const is_finish = job.querySelector('label.success');
-			return i > current_index && (opts.restudy || is_finish);
+			return i > current_index && (opts.restudy || !is_finish);
 		});
+	}
+
+	override getCurrentHandel(): HTMLElement | undefined {
+		const jobs = this.getJobs();
+		const current_index = jobs.findIndex((job) => job.classList.contains('is-current'));
+		return jobs[current_index];
 	}
 }
 
@@ -2218,6 +2229,7 @@ export const ZHSProject = Project.create({
 			],
 			namespace: zhsStudyNamespace,
 			configs: {
+				hikePlaybackRate,
 				restudy: restudy,
 				reloadWhenError,
 				volume: volume
@@ -2336,7 +2348,10 @@ export const ZHSProject = Project.create({
 							// waitFor 超时现在会抛异常：播放状态信号可能丢失，不能直接卡住，提示后继续跳转下一节
 							$message.warn('视频播放状态等待超时，直接跳转下一节（' + String(e) + '）');
 						}
+						await $.sleep(3000);
+						// 再次点击右侧当前小节，更新完整状态，防止下一章被锁无法切换
 						$message.info('即将自动跳转下一节');
+						processor.getCurrentHandel()?.click();
 						await $.sleep(3000);
 						await next();
 					} else if (isTopVideoJob) {
@@ -2417,9 +2432,31 @@ export const ZHSProject = Project.create({
 			async oncomplete(...args) {
 				$store.set('hikev2_polymas_video', '');
 				$store.set('hikev2_polymas_video_duration', '');
+
+				const changePlaybackRate = async (val: string) => {
+					const getRateMenu = () => document.querySelector<HTMLElement>('.media-preview__rate-menu');
+					if (getRateMenu() === null) {
+						document.querySelector<HTMLElement>('[title="切换倍速"]')?.click();
+					}
+					await $.sleep(1000);
+					getRateMenu();
+					if (getRateMenu() === null) {
+						$message.warn('当前视频不支持倍速！');
+						return;
+					}
+					const btn = Array.from(
+						document.querySelectorAll<HTMLElement>('.media-preview__rate-menu [class="pl-button"]')
+					).find((el) => el.textContent?.trim().includes(String(val)));
+					btn?.click();
+				};
+
+				ZHSProject.scripts.hike_v2.onConfigChange('hikePlaybackRate', async (curr) => {
+					changePlaybackRate(curr);
+				});
+
 				waitForMedia()
-					.then((media) => {
-						watch(
+					.then(async (media) => {
+						await watch(
 							{
 								switchLine() {},
 								switchPlaybackRate() {},
@@ -2429,6 +2466,7 @@ export const ZHSProject = Project.create({
 							{
 								onplay() {
 									$store.set('hikev2_polymas_video_duration', media.duration.toString());
+									changePlaybackRate(ZHSProject.scripts.hike_v2.cfg.hikePlaybackRate);
 								},
 								onreplay() {
 									location.reload();

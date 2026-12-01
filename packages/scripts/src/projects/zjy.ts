@@ -586,7 +586,6 @@ async function getCourseData() {
 
 		// 持续递归获取课程数据，直到获取完成为止
 		const clicked_list: HTMLElement[] = [];
-		let count = 0;
 		while (true) {
 			if (force_pause) {
 				const err = '已强制暂停，请手动刷新页面后才能重新运行';
@@ -608,7 +607,6 @@ async function getCourseData() {
 			clicked_list.push(unclick);
 			unclick.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			unclick.click();
-			count++;
 			await $.sleep(3000);
 		}
 		modal?.remove();

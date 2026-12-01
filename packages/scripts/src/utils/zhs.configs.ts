@@ -1,4 +1,4 @@
-import { $ui, Config } from 'easy-us';
+import { $ui, Config, $gm } from 'easy-us';
 import { definition, restudy, volume } from './configs';
 
 /**
@@ -22,7 +22,21 @@ export const playbackRate: Config = {
 		['1', '1 x'],
 		['1.25', '1.25 x'],
 		['1.5', '1.5 x']
-	]
+	],
+	showIf: () => !$gm.isInGMContext() || location.origin.includes('polymas.com') === false
+};
+
+export const hikePlaybackRate: Config = {
+	label: 'AI教学中心视频倍速',
+	tag: 'select',
+	defaultValue: '1.0',
+	options: [
+		['1.0', '1.0 x'],
+		['1.25', '1.25 x'],
+		['1.5', '1.5 x'],
+		['2.0', '2.0 x']
+	],
+	showIf: () => !$gm.isInGMContext() || location.origin.includes('polymas.com')
 };
 
 /** 视频黑屏时自动刷新配置 */
@@ -123,6 +137,7 @@ export const skipStudyTimeWarnDialog: Config = {
 export const studyCenterConfigs: Record<string, Config> = {
 	notes: studyNotes,
 	playbackRate,
+	hikePlaybackRate,
 	volume,
 	definition,
 	restudy,
