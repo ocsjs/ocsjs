@@ -9,11 +9,14 @@ echo "🔍 push 前预检测：锁文件一致性 + prettier + eslint + tsc ..."
 # 注：不用管道+PIPESTATUS（dash 等 POSIX sh 不支持），改为先落盘再打印
 CHECK_LOG=$(mktemp)
 # 先校验锁文件与 package.json 一致（CI frozen-lockfile 的本地预演，--lockfile-only 不动 node_modules），
-# 通过后再跑代码检查，任一失败即短路
+# 通过后再跑代码检查，任一失败即短路。
+# 注：husky wrapper 以 sh -e（errexit）执行本脚本，检查块失败会当场终止脚本，
+# 导致后续 cat 日志/❌提示/弹窗全部不执行（push 只显示 husky 一行失败）。
+# 用 || CHECK_CODE=$? 捕获退出码（|| 为条件上下文，不触发 errexit），保证失败路径完整输出。
+CHECK_CODE=0
 {
 	pnpm install --frozen-lockfile --lockfile-only && pnpm check
-} >"$CHECK_LOG" 2>&1
-CHECK_CODE=$?
+} >"$CHECK_LOG" 2>&1 || CHECK_CODE=$?
 cat "$CHECK_LOG"
 
 if [ "$CHECK_CODE" -ne 0 ]; then
@@ -23,6 +26,10 @@ if [ "$CHECK_CODE" -ne 0 ]; then
 
 	echo ""
 	echo "❌ push 已被 pre-push 拦截，请根据上方日志修复后重试。"
+	echo ""
+	echo "失败摘要："
+	echo "$SUMMARY"
+	echo ""
 	echo "   确认代码无误可用 git push --no-verify 跳过预检测。"
 
 	node ./scripts/git-hook-notify.js \
