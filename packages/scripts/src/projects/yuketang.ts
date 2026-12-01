@@ -244,7 +244,18 @@ export const YKTProject = Project.create({
 
 				const study = async () => {
 					try {
-						if ($el('.detail-container video')) {
+						let video, forum, exercise;
+						await Promise.race([
+							waitForElement('.detail-container video', { timeout_seconds: 10 * 1000 }).then((j) => (video = j)),
+							waitForElement('.detail-container .lms-graph-forum', { timeout_seconds: 10 * 1000 }).then(
+								(j) => (forum = j)
+							),
+							waitForElement('.detail-container .lms-graph-exercise', { timeout_seconds: 10 * 1000 }).then(
+								(j) => (exercise = j)
+							)
+						]).catch();
+
+						if (video) {
 							$msgwc.info('即将开始视频学习：' + getJobName());
 
 							// AI数字人视频 （自动阅读）
@@ -263,7 +274,6 @@ export const YKTProject = Project.create({
 							await $.sleep(3000);
 						}
 
-						const forum = $el('.detail-container .lms-graph-forum');
 						if (forum) {
 							$msgwc.info('即将开始自动讨论：' + getJobName());
 							// 评论模式复用「课程学习」脚本的 discussMode 设置
@@ -272,17 +282,18 @@ export const YKTProject = Project.create({
 							await $.sleep(3000);
 						}
 
-						if ($el('.detail-container .lms-graph-exercise')) {
+						if (exercise) {
+							$msgwc.info('即将开始自动答题：' + getJobName());
 							// 作业任务点：题目在 iframe（#iframeExerciseId -> /v2/web/iframe-exercise）内，
 							// 与主页面同源，可通过 contentDocument 访问
 							if (this.cfg.problemWork) {
-								const exerciseIframe = $el('.detail-container .lms-graph-exercise iframe#iframeExerciseId') as
+								const exerciseIframe = $el('.detail-container .lms-graph-exercise iframe[class*=test]') as
 									| HTMLIFrameElement
 									| undefined;
 								if (!exerciseIframe) {
-									$console.warn('作业任务点结构未识别（缺少 iframe#iframeExerciseId），跳过自动答题。');
+									$msgwc.warn('作业任务点结构未识别（缺少 iframe');
 								} else if (!exerciseIframe.contentDocument) {
-									$console.warn('作业 iframe 无法访问（可能跨域），跳过自动答题。');
+									$msgwc.warn('作业 iframe 无法访问（可能跨域），跳过自动答题。');
 								} else {
 									$message.info('检测到作业任务点，等待作业页面加载...');
 									// 等 iframe 内题目区域渲染；waitFor 超时现在会抛异常，这里吞掉并视为加载失败，跳过自动答题
@@ -292,7 +303,7 @@ export const YKTProject = Project.create({
 										{ timeout_seconds: 20, check_period_ms: 200 }
 									).catch(() => undefined);
 									if (!questionRoot) {
-										$console.warn('作业页面加载超时，跳过自动答题。');
+										$msgwc.warn('作业页面加载超时，跳过自动答题。');
 									} else {
 										// 题库检查/开始倒计时/控制面板由 commonWork 统一处理
 
@@ -312,8 +323,7 @@ export const YKTProject = Project.create({
 							await $.sleep(3000);
 						}
 					} catch (e) {
-						$console.error(`当前任务点无法完成，即将跳转下一节（${e}）`);
-						$message.error(`当前任务点无法完成，即将跳转下一节（${e}）`);
+						$msgwc.error(`当前任务点无法完成，即将跳转下一节（${String(e)}）`);
 					}
 					const next = getNextJob();
 					if (!next) {
@@ -998,7 +1008,7 @@ async function waitYktCaptcha(doc: Document): Promise<void> {
 	if (!getCaptcha()) {
 		return;
 	}
-	$console.warn('[answer] 检测到平台风控验证码，等待手动完成...');
+	$msgwc.warn('[answer] 检测到平台风控验证码，等待手动完成...');
 	const message = $message.warn({
 		content: '检测到平台风控验证码，请手动完成验证，完成后将自动继续答题。',
 		duration: 0
@@ -1039,7 +1049,7 @@ async function waitYktWorkConfirmDialog(doc: Document): Promise<void> {
 	if (!getDialog()) {
 		return;
 	}
-	$console.warn('[answer] 检测到作业存在未保存答案，等待手动确认...');
+	$msgwc.warn('[answer] 检测到作业存在未保存答案，等待手动确认...');
 	const message = $message.warn({
 		content: '检测到作业存在未保存答案，请手动确认 。',
 		duration: 0
@@ -1151,7 +1161,7 @@ async function runYktAnswerLoop(
 			// 防止用户手动选择、脚本点击下一题而不是提交按钮 => 导致的确认弹窗。
 			await waitYktWorkConfirmDialog(doc);
 		} catch (err) {
-			$console.error('[answer] 答题异常，终止作答：', String(err));
+			$msgwc.error('[answer] 答题异常，终止作答：' + String(err));
 			break;
 		}
 	}
