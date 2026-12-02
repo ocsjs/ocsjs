@@ -9,7 +9,8 @@ import {
 	splitAnswer,
 	domSearch,
 	domSearchAll,
-	SearchInformation
+	SearchInformation,
+	WorkContext
 } from '@ocsjs/core';
 import { crackFont, collectChars, decryptElements, extractFontFromStyle } from '../utils/font-decrypt';
 import { $modal, h, $store, MessageElement, Project, Script, $el, $gm, $$el, $ui, cors, $message } from 'easy-us';
@@ -65,7 +66,7 @@ const state = {
 	}
 };
 
-type VideoQuizStrategy = 'random' | 'ignore';
+type VideoQuizStrategy = 'random' | 'ignore' | 'normal';
 
 type Attachment = {
 	/** 只有当 module 为 音视频（并且已经播放完成）时才会有这个属性 */
@@ -231,11 +232,11 @@ export const CXProject = Project.create({
 					tag: 'select',
 					options: [
 						['random', '随机答题'],
-						['ignore', '忽略']
+						['ignore', '忽略'],
+						['normal', '正常答题']
 					],
 					attrs: {
-						title:
-							'视频有时在学习过程中会弹出题目，这个好像并不计算在分数内，所以可以忽略，视频可以正常观看，这里提供几个方法处理题目'
+						title: '正常答题使用全局设置中的题库。没有匹配到答案时，请手动作答。'
 					},
 					defaultValue: 'random' as VideoQuizStrategy
 				},
@@ -1798,6 +1799,106 @@ export function fixedVideoProgress() {
 	}
 }
 
+function getVideoQuizSubmit(doc: Document) {
+	const submit = doc.querySelector<HTMLElement>('#video .ans-videoquiz #videoquiz-submit');
+	if (
+		submit?.getClientRects().length &&
+		submit.ownerDocument.defaultView?.getComputedStyle(submit).visibility === 'visible'
+	) {
+		return submit;
+	}
+	return undefined;
+}
+
+async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurrent: () => boolean) {
+	const root = submit.closest<HTMLElement>('.ans-videoquiz');
+	if (!root) return;
+	const options = $$el<HTMLElement>('.ans-videoquiz-opt label', root);
+	const inputs = options.map((option) => option.control);
+	const inputType = inputs[0]?.getAttribute('type')?.toLowerCase();
+	const titleNode = root.cloneNode(true) as HTMLElement;
+	titleNode.querySelectorAll('.ans-videoquiz-opt, #videoquiz-submit, button, input').forEach((node) => node.remove());
+	const title = extractTextWithImages(titleNode);
+	const optionContents = options.map((option) => extractTextWithImages(option));
+	const optionTexts = optionContents.map(({ text }) => text);
+	const key = JSON.stringify([title.text, optionTexts]);
+	if (handled.has(key)) return;
+	handled.add(key);
+
+	if (
+		!title.text ||
+		options.length < 2 ||
+		new Set(optionTexts).size !== options.length ||
+		(inputType !== 'radio' && inputType !== 'checkbox') ||
+		!inputs.every(
+			(input): input is HTMLInputElement =>
+				input?.tagName === 'INPUT' &&
+				(input as HTMLInputElement).type === inputType &&
+				!(input as HTMLInputElement).disabled
+		)
+	) {
+		$message.warn('暂不支持此视频题的题型或页面布局，请手动作答。');
+		return;
+	}
+	const { answererWrappers, period, answerSeparators } = CommonProject.scripts.settings.methods.getWorkOptions();
+	if (!answererWrappers.length) {
+		$message.warn('请先配置题库，或手动作答当前视频题。');
+		return;
+	}
+	const type = inputType === 'checkbox' ? 'multiple' : 'single';
+	const ctx: WorkContext<{ options: string }> = {
+		root,
+		elements: { options },
+		searchInfos: [],
+		type,
+		answerSeparators: answerSeparators.split(',').map((separator) => separator.trim())
+	};
+	const answerer = createCommonAnswerer({
+		titleTransform: () => title,
+		optionsTransform: () => ({
+			text: optionTexts.join('\n'),
+			images: optionContents.flatMap(({ images }) => images)
+		}),
+		answererWrappers,
+		period
+	});
+	const originalSelection = inputs.map((input) => input.checked);
+	ctx.searchInfos = await answerer(ctx.elements, ctx);
+	if (!isCurrent()) return;
+	const selected = new Set<HTMLElement>();
+	const result = await createDefaultQuestionResolver(ctx, (_, index) => optionTexts[index])[type](
+		ctx.searchInfos,
+		options,
+		(_, __, option) => {
+			selected.add(option);
+		}
+	);
+	if (!isCurrent()) return;
+	if (!result.finish || !selected.size) {
+		$message.warn('题库未匹配到视频题答案，请手动作答。');
+		return;
+	}
+	if (
+		inputs.some(
+			(input, index) =>
+				!input.isConnected ||
+				input.disabled ||
+				options[index].control !== input ||
+				input.checked !== originalSelection[index]
+		)
+	)
+		return;
+	options.forEach((option, index) => {
+		if (inputs[index].checked !== selected.has(option) && (type === 'multiple' || selected.has(option))) option.click();
+	});
+	if (
+		isCurrent() &&
+		!submit.matches(':disabled, [aria-disabled="true"]') &&
+		inputs.every((input, index) => input.isConnected && input.checked === selected.has(options[index]))
+	)
+		submit.click();
+}
+
 /**
  * 任务点运行器
  */
@@ -1863,6 +1964,32 @@ const JobRunner = {
 		/**
 		 * 视频播放
 		 */
+		let quizInterval: ReturnType<typeof setInterval> | undefined;
+		let active = true;
+		let searching = false;
+		const handled = new Set<string>();
+		if (setting.videoQuizStrategy === 'normal') {
+			quizInterval = setInterval(async () => {
+				const submit = getVideoQuizSubmit(doc);
+				if (
+					!active ||
+					!media.isConnected ||
+					searching ||
+					!submit ||
+					submit.matches(':disabled, [aria-disabled="true"]')
+				)
+					return;
+				const isCurrent = () => active && media.isConnected && getVideoQuizSubmit(doc) === submit;
+				searching = true;
+				try {
+					await answerVideoQuiz(submit, handled, isCurrent);
+				} catch {
+					if (isCurrent()) $message.warn('视频题搜题失败，请手动作答。');
+				} finally {
+					searching = false;
+				}
+			}, 1000);
+		}
 		return new Promise<void>((resolve, reject) => {
 			// 检测视频
 			const reloadInterval = setInterval(() => {
@@ -1879,11 +2006,13 @@ const JobRunner = {
 			}, 3000);
 
 			const playFunction = async () => {
+				if (setting.videoQuizStrategy === 'normal' && getVideoQuizSubmit(doc)) return;
 				// 这里先判断，再检测，否则后续添加多个 await 会导致视频启动等待时间过长，导致用户误认为脚本失效
 				if (hasFaceRecognition()) await waitForFaceRecognition();
 				if (hasNewFaceRecognition()) await waitForNewFaceRecognition();
 				if (media.ended === false) {
 					await $.sleep(1000);
+					if (setting.videoQuizStrategy === 'normal' && getVideoQuizSubmit(doc)) return;
 					media.play();
 					media.playbackRate = playbackRate;
 				}
@@ -1912,6 +2041,9 @@ const JobRunner = {
 					})
 					.catch(reject);
 			}, 200);
+		}).finally(() => {
+			active = false;
+			clearInterval(quizInterval);
 		});
 	},
 	/**
