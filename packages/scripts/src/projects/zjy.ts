@@ -586,6 +586,7 @@ async function getCourseData() {
 
 		// 持续递归获取课程数据，直到获取完成为止
 		const clicked_list: HTMLElement[] = [];
+		let i = 0;
 		while (true) {
 			if (force_pause) {
 				const err = '已强制暂停，请手动刷新页面后才能重新运行';
@@ -601,12 +602,24 @@ async function getCourseData() {
 
 			const itemsElList = $qsa('.items');
 			const unclick = itemsElList.find((item) => clicked_list.includes(item) === false);
+			const unclick_name = unclick?.textContent?.trim().replace(/\s/g, '') || '';
 			if (!unclick) {
 				break;
 			}
 			clicked_list.push(unclick);
+
+			const course_info = getDataList()
+				// slice 防止数据存在同名
+				.slice(i)
+				.filter((info) => ['父节点', '子节点'].includes(info.fileType))
+				.find((info) => `${info.levelName || ''}${info.name}`.replace(/\s/g, '') === unclick_name);
+			// 找不到过滤后的节点，说明此节点不是文件夹，防止点击到类似考试的节点。
+			if (!course_info) {
+				continue;
+			}
 			unclick.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			unclick.click();
+			i++;
 			await $.sleep(3000);
 		}
 		modal?.remove();
