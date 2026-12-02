@@ -1222,11 +1222,14 @@ export const CommonProject = Project.create({
 						}
 					) => {
 						if (this.cfg.notification !== 'no-notify') {
+							const default_click = () => window.focus();
 							$gm.notification(content, {
 								extraTitle: opts?.extraTitle,
 								duration: opts?.duration ?? 30,
 								important: this.cfg.notification === 'all',
-								silent: this.cfg.notification === 'only-notify'
+								silent: this.cfg.notification === 'only-notify',
+								onclick: opts?.ondone || default_click,
+								ondone: opts?.ondone || default_click
 							});
 						}
 					},
