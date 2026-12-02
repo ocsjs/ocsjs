@@ -236,7 +236,7 @@ export const CXProject = Project.create({
 						['normal', '正常答题']
 					],
 					attrs: {
-						title: '正常答题使用全局设置中的题库。没有匹配到答案时，请手动作答。'
+						title: '正常答题优先使用全局题库，未匹配或题型不支持时尝试随机答题。'
 					},
 					defaultValue: 'random' as VideoQuizStrategy
 				},
@@ -1813,7 +1813,7 @@ function getVideoQuizSubmit(doc: Document) {
 async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurrent: () => boolean) {
 	const root = submit.closest<HTMLElement>('.ans-videoquiz');
 	if (!root) return;
-	const options = $$el<HTMLElement>('.ans-videoquiz-opt label', root);
+	const options = $$el<HTMLLabelElement>('.ans-videoquiz-opt label', root);
 	const inputs = options.map((option) => option.control);
 	const inputType = inputs[0]?.getAttribute('type')?.toLowerCase();
 	const titleNode = root.cloneNode(true) as HTMLElement;
@@ -1824,6 +1824,26 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 	const key = JSON.stringify([title.text, optionTexts]);
 	if (handled.has(key)) return;
 	handled.add(key);
+
+	const randomOption = (choices: HTMLLabelElement[]) => choices[Math.floor(Math.random() * choices.length)];
+	const submitAvailable = () => isCurrent() && !submit.matches(':disabled, [aria-disabled="true"]');
+	const answerRandomly = () => {
+		if (!submitAvailable()) return;
+		const choices = options.filter(
+			(option, index) =>
+				option.isConnected &&
+				option.getClientRects().length &&
+				!option.matches('[aria-disabled="true"]') &&
+				!inputs[index]?.matches(':disabled, [aria-disabled="true"]')
+		);
+		const option = randomOption(choices);
+		if (!option) {
+			$message.warn('当前视频题没有可随机选择的选项，请手动作答。');
+			return;
+		}
+		if (!(option.control as HTMLInputElement | null)?.checked) option.click();
+		if (submitAvailable()) submit.click();
+	};
 
 	if (
 		!title.text ||
@@ -1837,12 +1857,12 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 				!(input as HTMLInputElement).disabled
 		)
 	) {
-		$message.warn('暂不支持此视频题的题型或页面布局，请手动作答。');
+		answerRandomly();
 		return;
 	}
 	const { answererWrappers, period, answerSeparators } = CommonProject.scripts.settings.methods.getWorkOptions();
 	if (!answererWrappers.length) {
-		$message.warn('请先配置题库，或手动作答当前视频题。');
+		answerRandomly();
 		return;
 	}
 	const type = inputType === 'checkbox' ? 'multiple' : 'single';
@@ -1874,10 +1894,6 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 		}
 	);
 	if (!isCurrent()) return;
-	if (!result.finish || !selected.size) {
-		$message.warn('题库未匹配到视频题答案，请手动作答。');
-		return;
-	}
 	if (
 		inputs.some(
 			(input, index) =>
@@ -1888,12 +1904,15 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 		)
 	)
 		return;
+	if (!result.finish || !selected.size) {
+		selected.clear();
+		selected.add(randomOption(options));
+	}
 	options.forEach((option, index) => {
 		if (inputs[index].checked !== selected.has(option) && (type === 'multiple' || selected.has(option))) option.click();
 	});
 	if (
-		isCurrent() &&
-		!submit.matches(':disabled, [aria-disabled="true"]') &&
+		submitAvailable() &&
 		inputs.every((input, index) => input.isConnected && input.checked === selected.has(options[index]))
 	)
 		submit.click();
