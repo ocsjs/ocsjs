@@ -1493,7 +1493,7 @@ export const BackgroundProject = Project.create({
 			name: '📁 菜单管理',
 			hideInPanel: true,
 			matches: [['所有页面', /.*/]],
-			async oncomplete() {
+			async onactive() {
 				// 注册快捷菜单
 				await $menu('🏠', { scriptPanelLink: CommonProject.scripts.guide });
 				await $menu('🔎', { scriptPanelLink: CommonProject.scripts.workResults });
