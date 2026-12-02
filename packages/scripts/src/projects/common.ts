@@ -1014,9 +1014,11 @@ export const CommonProject = Project.create({
 					attrs: { type: 'checkbox', title: '请谨慎使用高级设置，可能会影响答题效果，小白在未理解的情况下谨慎调整。' }
 				},
 				showSearchLog: {
-					label: '显示搜题日志',
+					showIf: 'common.settings.advancedSettings',
+					elementClassName: 'config-details',
+					label: '显示搜题消息',
 					defaultValue: true,
-					attrs: { type: 'checkbox', title: '自动搜题时在页面上显示进度通知。关闭后仍可在搜索结果面板查看结果。' }
+					attrs: { type: 'checkbox', title: '自动搜题时在页面上显示题目气泡消息。关闭后仍可在搜索结果面板查看结果。' }
 				},
 				imageOptimize: {
 					showIf: 'common.settings.advancedSettings',
