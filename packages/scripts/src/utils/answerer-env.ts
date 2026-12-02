@@ -190,11 +190,13 @@ function gmXmlHttpRequestFallback(url: string, resolve: (value: string) => void,
 		onload: (response) => {
 			const blob = response.response as Blob;
 			const reader = new FileReader();
-			reader.onloadend = () => resolve(reader.result as string);
+			reader.onload = () => resolve(reader.result as string);
+			reader.onabort = () => reject(new Error('图片读取已取消'));
 			reader.onerror = reject;
 			reader.readAsDataURL(blob);
 		},
 		onerror: reject,
+		onabort: () => reject(new Error('图片下载已取消')),
 		ontimeout: () => reject(new Error('图片下载超时'))
 	});
 }
