@@ -935,7 +935,7 @@ export const CommonProject = Project.create({
 					}
 				},
 				upload: {
-					label: '答案提交方式（提交率）',
+					label: '提交方式（提交率）',
 					tag: 'select',
 					defaultValue: 80 as WorkUploadType,
 					options: [
@@ -1156,13 +1156,14 @@ export const CommonProject = Project.create({
 					separator: '其他',
 					label: '系统通知',
 					attrs: {
+						style: { width: '180px' },
 						title:
 							'允许脚本发送系统通知，只有重要事情发生时会发送系统通知，尽量避免用户受到骚扰（在电脑屏幕右侧显示通知弹窗，例如脚本执行完毕，图形验证码，版本更新等通知）。'
 					},
 					tag: 'select',
 					defaultValue: 'only-notify' as 'only-notify' | 'notify-and-voice' | 'all' | 'no-notify',
 					suffixSlot: function () {
-						const btn = h('button', { className: 'base-style-button-secondary' }, '📢测试通知');
+						const btn = h('button', { className: 'base-style-button-secondary' }, '📢测试');
 						btn.onclick = () => {
 							this.methods.notificationBySetting('这是一条测试通知');
 						};
@@ -1180,7 +1181,7 @@ export const CommonProject = Project.create({
 					defaultValue: true,
 					attrs: { type: 'checkbox' },
 					suffixSlot: function () {
-						const btn = h('button', { className: 'base-style-button-secondary' }, '⚙️管理缓存');
+						const btn = h('button', { className: 'base-style-button-secondary' }, '⚙️管理');
 						btn.onclick = () => {
 							BackgroundProject.scripts.data.methods.showQuestionCaches();
 						};
