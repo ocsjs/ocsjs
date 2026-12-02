@@ -934,11 +934,6 @@ export const CommonProject = Project.create({
 						this.onclick = () => openAnswererModal('custom');
 					}
 				},
-				showSearchLog: {
-					label: '显示搜题日志',
-					defaultValue: true,
-					attrs: { type: 'checkbox', title: '自动搜题时在页面上显示进度通知。关闭后仍可在搜索结果面板查看结果。' }
-				},
 				upload: {
 					label: '答案提交方式（提交率）',
 					tag: 'select',
@@ -1017,6 +1012,11 @@ export const CommonProject = Project.create({
 					defaultValue: false,
 					label: '高级设置',
 					attrs: { type: 'checkbox', title: '请谨慎使用高级设置，可能会影响答题效果，小白在未理解的情况下谨慎调整。' }
+				},
+				showSearchLog: {
+					label: '显示搜题日志',
+					defaultValue: true,
+					attrs: { type: 'checkbox', title: '自动搜题时在页面上显示进度通知。关闭后仍可在搜索结果面板查看结果。' }
 				},
 				imageOptimize: {
 					showIf: 'common.settings.advancedSettings',
