@@ -231,7 +231,7 @@ export const ZJYProject = Project.create({
 						await waitForLoad();
 						// 加载课程数据
 						if (type === 'normal') {
-							const courseId = await waitFor(() => getUniqueCourseId(), { timeout_seconds: 10 * 1000 }).catch(() => {
+							const courseId = await waitFor(() => getUniqueCourseId(), { timeout_seconds: 10 }).catch(() => {
 								$message.error({ content: '获取课程数据失败，请手动刷新页面' });
 							});
 							if (!courseId) {
@@ -571,7 +571,7 @@ async function getCourseData() {
 			}
 		});
 
-		const kejianListEl = await waitForElement('.kejianList', { timeout_seconds: 10 * 1000 }).catch(() => {
+		const kejianListEl = await waitForElement('.kejianList', { timeout_seconds: 10 }).catch(() => {
 			$message.error({ content: '获取课程数据失败，请手动刷新页面' });
 		});
 		if (!kejianListEl) {

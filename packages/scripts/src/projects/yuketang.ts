@@ -1310,7 +1310,7 @@ async function watch(options: { volume: number; playbackRate: number }) {
 		}
 
 		const media = (await waitForElement('video', {
-			timeout_seconds: 10 * 1000,
+			timeout_seconds: 10,
 			timeout_message: '视频元素加载超时'
 		})) as HTMLMediaElement;
 		console.log('media', media);
@@ -1407,7 +1407,7 @@ async function ai_watch(options: { volume: number; playbackRate: number }) {
 		// 上面操作会导致元素刷新，这里重新获取视频
 		await $.sleep(1000);
 		const media = (await waitForElement('.detail-container video', {
-			timeout_seconds: 10 * 1000,
+			timeout_seconds: 10,
 			timeout_message: 'AI数字人视频元素加载超时'
 		})) as HTMLMediaElement;
 		console.log('media', media);

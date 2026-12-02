@@ -2322,11 +2322,11 @@ export const ZHSProject = Project.create({
 					if (isIframeVideoJob) {
 						try {
 							const duration = await waitFor(() => $store.get('hikev2_polymas_video_duration'), {
-								timeout_seconds: 1000 * 10,
+								timeout_seconds: 10,
 								timeout_message: '等待视频时长信息超时'
 							});
 							await waitFor(() => $store.get('hikev2_polymas_video') === 'end', {
-								timeout_seconds: parseFloat(duration || '3') * 1000,
+								timeout_seconds: parseFloat(duration || '3') + 3,
 								timeout_message: '等待视频播放完成超时'
 							});
 						} catch (e) {

@@ -98,6 +98,13 @@ export function waitFor<T>(
 ): Promise<T> {
 	const { timeout_seconds, check_period_ms = 1000, timeout_message } = opts ?? {};
 
+	// 程序设置错误，应该单位为秒
+	if (timeout_seconds && timeout_seconds > 1000) {
+		throw new Error(
+			`wait for timeout_seconds error: seconds must be less than 1000 (timeout_seconds=${timeout_seconds})`
+		);
+	}
+
 	return new Promise<T>((resolve, reject) => {
 		let timeoutId: ReturnType<typeof setTimeout> | undefined;
 		let isRunning = false;
