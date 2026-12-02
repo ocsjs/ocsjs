@@ -2,6 +2,8 @@ import debounce from 'lodash/debounce';
 import { RemotePlaywright, request } from '@ocsjs/core';
 import type { SearchInformation, SimplifyWorkResult } from '@ocsjs/core';
 import { markdown } from '../utils/markdown';
+import { parseJsonc } from '../utils/json';
+import { fetchNotices, matchNotices, showNotices } from '../utils/notice';
 import {
 	$ui,
 	$gm,
@@ -841,10 +843,13 @@ export const BackgroundProject = Project.create({
 			methods() {
 				return {
 					getLastVersion: async () => {
-						return (await request('https://cdn.ocsjs.com/ocs-version.json?t=' + Date.now(), {
+						// 按文本拉取并手动解析：线上文件允许写注释（JSONC 风格），需先剥离注释再 JSON.parse
+						const text = await request('https://cdn.ocsjs.com/ocs-version.json?t=' + Date.now(), {
 							method: 'get',
-							type: 'GM_xmlhttpRequest'
-						})) as { 'last-version': string; resource: Record<string, string>; notes: string[] };
+							type: 'GM_xmlhttpRequest',
+							responseType: 'text'
+						});
+						return parseJsonc(text) as { 'last-version': string; resource: Record<string, string>; notes: string[] };
 					},
 					/**
 					 * 查看更新日志
@@ -979,6 +984,37 @@ export const BackgroundProject = Project.create({
 						}
 					}
 				}
+			}
+		}),
+		notice: new Script({
+			name: '📢 通知系统',
+			matches: [['所有页面', /.*/]],
+			namespace: 'background.notice',
+			configs: {
+				notes: {
+					defaultValue: $ui.notes([
+						'检测到当前界面存在在线通知时自动弹窗提示',
+						['同一界面刷新不再重复提示', '关闭界面后重新打开会再次提示']
+					]).outerHTML
+				},
+				enable: {
+					defaultValue: true,
+					label: '开启界面通知',
+					attrs: { type: 'checkbox', title: '从线上拉取通知数据，命中当前界面时弹窗展示，默认开启' }
+				}
+			},
+			oncomplete() {
+				if (!this.cfg.enable || !$.isInTopWindow()) {
+					return;
+				}
+				// 延迟弹窗不阻挡用户操作（与 background.update 同模式）
+				setTimeout(async () => {
+					const notices = await fetchNotices();
+					if (!notices) {
+						return;
+					}
+					await showNotices(matchNotices(notices, location.href));
+				}, 3000);
 			}
 		}),
 		dev: new Script({
