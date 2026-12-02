@@ -48,16 +48,15 @@ export async function fetchNotices(timeout = 5000): Promise<Notice[] | null> {
 				responseType: 'text',
 				method: 'get'
 			}),
-			new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeout))
+			// eslint 规则 promise/param-names 要求参数名为 resolve/reject（resolve 未使用但位于已用参数之前，不触发 unused 报错）
+			new Promise((resolve, reject) => setTimeout(() => reject(new Error('timeout')), timeout))
 		]);
 		const data = parseJsonc(text);
 		if (Array.isArray(data) === false) {
 			console.warn('[OCS][notice] 通知数据格式非法（应为数组），已忽略：', data);
 			return null;
 		}
-		return (data as Notice[]).filter(
-			(n) => n && typeof n.message === 'string' && n.message.length > 0
-		);
+		return (data as Notice[]).filter((n) => n && typeof n.message === 'string' && n.message.length > 0);
 	} catch (err) {
 		console.warn('[OCS][notice] 拉取通知失败：', err);
 		return null;
