@@ -1,5 +1,38 @@
 # Changelog
 
+## [5.8.0](https://github.com/ocsjs/ocsjs/compare/5.7.1...5.8.0) (2026-12-02)
+
+
+### ✨ 新功能
+
+* 增加搜题日志显示开关 ([4f3a188](https://github.com/ocsjs/ocsjs/commit/4f3a1888720baed950eeb4fd945697cfc5403eb2))
+* 增加雨课堂自测、作业双任务点适配、以及优化界面运行逻辑、加载逻辑等 ([3de1579](https://github.com/ocsjs/ocsjs/commit/3de1579f0a39f3b81bf5ecaf5ccaca81439ec473))
+* 新增通知系统 ([b836e0f](https://github.com/ocsjs/ocsjs/commit/b836e0f99bc1c96bac7689b76daa2c57edc6d1dd))
+
+
+### 🐛 问题修复
+
+* **yuketang:** /$$el 迁移为 easy-us 1.1.8 的 $qs/$qsa（参数顺序同步交换），修复合并后构建失败 ([e99dd89](https://github.com/ocsjs/ocsjs/commit/e99dd896a53edd68bd386e380968fedc6cc08501))
+* **yuketang:** 兼容新版雨课堂作业提交按钮 div.rain-btn ([7cc7790](https://github.com/ocsjs/ocsjs/commit/7cc77908f301fccd26a7a5cdfd52721a6241aaaa))
+* **yuketang:** 播放普通视频前应用所选倍速 ([f219909](https://github.com/ocsjs/ocsjs/commit/f2199096ca4ef385080721c3175a9b7d97660ca4))
+* 修复waitFor超时参数设置检测，超过1000直接抛错，防止程序错误 ([20cfc2a](https://github.com/ocsjs/ocsjs/commit/20cfc2a28e95703e07e3b41ad0b6176dceb4db46))
+
+
+### ⚡ 优化改进
+
+* 优化搜题消息开关文案 ([76cbb33](https://github.com/ocsjs/ocsjs/commit/76cbb33bc702fdf1922f84601406036bf79a4a53))
+* 优化职教云数据获取算法 ([2b3c09b](https://github.com/ocsjs/ocsjs/commit/2b3c09bdd9684053aa46288efa1fdcf9573d3d27))
+* 优化通知系统，点击系统通知后可快速跳转到该浏览器 ([1fed06e](https://github.com/ocsjs/ocsjs/commit/1fed06e2362c6721a0f9aa508b186a630cc0e2d7))
+* 批量优化元素查找API ([5cfefd2](https://github.com/ocsjs/ocsjs/commit/5cfefd2733c5815fcde7c11c7c4fcc771877366c))
+* 更改搜题日志设置位置 ([61e0212](https://github.com/ocsjs/ocsjs/commit/61e02122b8947662e689170b99c5a34ddb720744))
+* 更新贡献文档 ([84a8dfa](https://github.com/ocsjs/ocsjs/commit/84a8dfa87c2dfab734ec376069472b6b1a60daf8))
+* 更新雨课堂元素选择器改动 ([5809621](https://github.com/ocsjs/ocsjs/commit/5809621d28356fab877e2c7ebe256181f7a8ad3f))
+
+
+### 📝 文档
+
+* 优化贡献文档 ([3af1622](https://github.com/ocsjs/ocsjs/commit/3af1622ba4aebbb42c851cbdd8cc9976e1b27b2a))
+
 ## [5.7.1](https://github.com/ocsjs/ocsjs/compare/5.7.0...5.7.1) (2026-12-01)
 
 
