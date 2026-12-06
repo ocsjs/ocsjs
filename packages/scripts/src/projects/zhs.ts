@@ -2320,25 +2320,28 @@ export const ZHSProject = Project.create({
 					}
 
 					if (isIframeVideoJob) {
+						const jobUrl = location.href;
 						try {
-							const duration = await waitFor(() => $store.get('hikev2_polymas_video_duration'), {
+							await waitFor(() => $store.get('hikev2_polymas_video_duration'), {
 								timeout_seconds: 10,
 								timeout_message: '等待视频时长信息超时'
 							});
-							await waitFor(() => $store.get('hikev2_polymas_video') === 'end', {
-								timeout_seconds: parseFloat(duration || '3') + 3,
-								timeout_message: '等待视频播放完成超时'
-							});
 						} catch (e) {
-							// waitFor 超时现在会抛异常：播放状态信号可能丢失，不能直接卡住，提示后继续跳转下一节
-							$message.warn('视频播放状态等待超时，直接跳转下一节（' + String(e) + '）');
+							$message.warn('视频尚未就绪，请刷新重试或手动切换章节（' + String(e) + '）');
+							return;
+						}
+						// 缓冲或暂停会延长实际播放时间，等待播放器报告结束。
+						while ($store.get('hikev2_polymas_video') !== 'end') {
+							if (!isIframeVideoJob.isConnected || location.href !== jobUrl) return;
+							await $.sleep(1000);
 						}
 						await $.sleep(3000);
+						if (!isIframeVideoJob.isConnected || location.href !== jobUrl) return;
 						// 再次点击右侧当前小节，更新完整状态，防止下一章被锁无法切换
 						$message.info('即将自动跳转下一节');
 						processor.getCurrentHandel()?.click();
 						await $.sleep(3000);
-						await next();
+						if (location.href === jobUrl) await next();
 					} else if (isTopVideoJob) {
 						const set = async () => {
 							// 上面操作会导致元素刷新，这里重新获取视频
