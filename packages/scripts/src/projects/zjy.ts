@@ -89,7 +89,11 @@ export const ZJYProject = Project.create({
 				$modal.alert({
 					title: '提示',
 					content: '脚本只支持旧版职教云，即将跳转到<b>旧版</b>职教云页面...',
-					maskCloseable: false
+					maskCloseable: false,
+					onConfirm: () => {
+						// 立即跳转
+						location.href = '/study/index';
+					}
 				});
 				setTimeout(() => {
 					location.href = '/study/index';
@@ -229,6 +233,7 @@ export const ZJYProject = Project.create({
 						}, 3000);
 
 						await waitForLoad();
+						let courseData: CourseType[] = ZJYProject.scripts.study.cfg.courseList;
 						// 加载课程数据
 						if (type === 'normal') {
 							const courseId = await waitFor(() => getUniqueCourseId(), { timeout_seconds: 10 }).catch(() => {
@@ -247,7 +252,7 @@ export const ZJYProject = Project.create({
 								!ZJYProject.scripts.study.cfg.courseList ||
 								ZJYProject.scripts.study.cfg.courseList.length === 0
 							) {
-								const courseData = await getCourseData();
+								courseData = (await getCourseData()) || [];
 								if (!courseData) {
 									return;
 								}
@@ -256,8 +261,8 @@ export const ZJYProject = Project.create({
 							}
 						}
 
-						const courseInfo = ZJYProject.scripts.study.cfg.courseList.find((i) => i.id === id);
-						console.log(ZJYProject.scripts.study.cfg.courseList);
+						const courseInfo = courseData.find((i) => i.id === id);
+						console.log('CourseData: ', courseData);
 						console.log('CourseInfo: ', courseInfo);
 						if (!courseInfo) {
 							const btn = h('button', { className: 'base-style-button' }, '修复数据');
@@ -532,15 +537,17 @@ async function getCourseData() {
 			const item = temp.shift();
 			if (item?.children?.length > 0) {
 				temp.unshift(...item.children);
-			} else {
-				data.push({
-					name: item.name,
-					id: item.id,
-					fileType: item.fileType,
-					levelName: item.levelName || '',
-					courseDesignId: item.courseDesignId || ''
-				});
 			}
+
+			// 底部信息遍历中使用 slice ，这里必须保留每个数据防止跳过子节点
+
+			data.push({
+				name: item.name,
+				id: item.id,
+				fileType: item.fileType,
+				levelName: item.levelName || '',
+				courseDesignId: item.courseDesignId || ''
+			});
 		}
 		return data;
 	};
@@ -613,6 +620,7 @@ async function getCourseData() {
 				.slice(i)
 				.filter((info) => ['父节点', '子节点'].includes(info.fileType))
 				.find((info) => `${info.levelName || ''}${info.name}`.replace(/\s/g, '') === unclick_name);
+			console.log({ unclick, unclick_name, course_info });
 			// 找不到过滤后的节点，说明此节点不是文件夹，防止点击到类似考试的节点。
 			if (!course_info) {
 				continue;
