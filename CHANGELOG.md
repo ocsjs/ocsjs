@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.8.1](https://github.com/ocsjs/ocsjs/compare/5.8.0...5.8.1) (2026-12-08)
+
+
+### 🐛 问题修复
+
+* 修复智慧树-AI教学中心无法看长视频问题，对PDF任务适配 ([c62d5b7](https://github.com/ocsjs/ocsjs/commit/c62d5b7211a8d07e77e60c4c44ff29b804a71716))
+* 修复智慧职教数据获取问题 ([293afac](https://github.com/ocsjs/ocsjs/commit/293afac7ca7565b7d219bbdcaeb7b4cffe1073b6))
+
+
+### ⚡ 优化改进
+
+* 优化全局设置内容文案 ([7f5cc87](https://github.com/ocsjs/ocsjs/commit/7f5cc87ffb209e82497f631dddd9fbdd94a6a7a8))
+* 脚本快捷菜单在窗口显示后立即注册 ([06bbe48](https://github.com/ocsjs/ocsjs/commit/06bbe48ba6240229b45252f69c9125ffb45fe1fc))
+
 ## [5.8.0](https://github.com/ocsjs/ocsjs/compare/5.7.1...5.8.0) (2026-12-02)
 
 
