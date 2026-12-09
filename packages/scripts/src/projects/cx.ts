@@ -123,6 +123,7 @@ export const CXProject = Project.create({
 		'zhihui-yun.com',
 		'cqie.cn',
 		'ccqmxx.com',
+		'ccqmxx.cn',
 		'jxgmxy.com',
 		'jnzyjsxy.cn',
 		'smjyxy.cn',
