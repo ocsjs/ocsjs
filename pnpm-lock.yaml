@@ -87,28 +87,13 @@ importers:
       easy-us:
         specifier: 1.1.8
         version: 1.1.8(rollup@2.77.3)(tslib@2.8.1)(typescript@4.9.5)
-      events:
-        specifier: ^3.3.0
-        version: 3.3.0
-      lodash:
-        specifier: ^4.17.21
-        version: 4.17.23
       playwright-core:
         specifier: ^1.40.1
         version: 1.58.2
-      semver:
-        specifier: ^7.3.5
-        version: 7.7.4
       string-similarity:
         specifier: ^4.0.4
         version: 4.0.4
     devDependencies:
-      '@types/event-emitter':
-        specifier: ^0.3.3
-        version: 0.3.5
-      '@types/lodash':
-        specifier: ^4.14.194
-        version: 4.17.24
       '@types/string-similarity':
         specifier: ^4.0.0
         version: 4.0.2
@@ -143,39 +128,18 @@ importers:
         specifier: ^3.3.0
         version: 3.3.0
       dompurify:
-        specifier: ^3.4.16
+        specifier: 3.4.16
         version: 3.4.16
       easy-us:
         specifier: 1.1.8
         version: 1.1.8(rollup@2.77.3)(tslib@2.8.1)(typescript@4.9.5)
-      lodash:
-        specifier: ^4.17.21
-        version: 4.17.23
-      markdown-it:
-        specifier: ^13.0.1
-        version: 13.0.2
-      marked:
-        specifier: ^4.2.12
-        version: 4.3.0
       md5:
         specifier: ^2.3.0
         version: 2.3.0
-      semver:
-        specifier: ^7.3.5
-        version: 7.7.4
-      typr.js:
-        specifier: ^1.0.0
-        version: 1.0.0
     devDependencies:
-      '@types/marked':
-        specifier: ^4.0.8
-        version: 4.3.2
       '@types/md5':
         specifier: ^2.3.2
         version: 2.3.6
-      '@types/semver':
-        specifier: ^7.5.0
-        version: 7.7.1
       '@types/tampermonkey':
         specifier: ^4.0.5
         version: 4.20.4
@@ -487,20 +451,11 @@ packages:
   '@types/estree@1.0.8':
     resolution: {integrity: sha512-dWHzHa2WqEXI/O1E9OjrocMTKJl2mSrEolh1Iomrv6U+JuNwaHXsXx9bLu5gG7BUWFIN0skIQJQ/L1rIex4X6w==}
 
-  '@types/event-emitter@0.3.5':
-    resolution: {integrity: sha512-zx2/Gg0Eg7gwEiOIIh5w9TrhKKTeQh7CPCOPNc0el4pLSwzebA8SmnHwZs2dWlLONvyulykSwGSQxQHLhjGLvQ==}
-
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
   '@types/json5@0.0.29':
     resolution: {integrity: sha512-dRLjCWHYg4oaA77cxO64oO+7JwCwnIzkZPdrrC71jQmQtlhM556pwKo5bUzqvZndkVbeFLIIi+9TC40JNF5hNQ==}
-
-  '@types/lodash@4.17.24':
-    resolution: {integrity: sha512-gIW7lQLZbue7lRSWEFql49QJJWThrTFFeIMJdp3eH4tKoxm1OvEPg02rm4wCCSHS0cL3/Fizimb35b7k8atwsQ==}
-
-  '@types/marked@4.3.2':
-    resolution: {integrity: sha512-a79Yc3TOk6dGdituy8hmTTJXjOkZ7zsFYV10L337ttq/rec8lRMDBpV7fL3uLx6TgbFCa5DU/h8FmIBQPSbU0w==}
 
   '@types/md5@2.3.6':
     resolution: {integrity: sha512-WD69gNXtRBnpknfZcb4TRQ0XJQbUPZcai/Qdhmka3sxUR3Et8NrXoeAoknG/LghYHTf4ve795rInVYHBTQdNVA==}
@@ -1243,10 +1198,6 @@ packages:
   enquirer@2.4.1:
     resolution: {integrity: sha512-rRqJg/6gd538VHvR3PSrdRBb/1Vy2YfzHqzvbhGIQpDRKIa4FgV/54b5Q1xYSxOOwKvjXweS26E0Q+nAMwp2pQ==}
     engines: {node: '>=8.6'}
-
-  entities@3.0.1:
-    resolution: {integrity: sha512-WiyBqoomrwMdFG1e0kqvASYfnlb0lp8M5o5Fw2OFq1hNZxxcNk8Ik0Xm7LxzBhuidnZB/UtBqVCgUz3kBOP51Q==}
-    engines: {node: '>=0.12'}
 
   env-paths@2.2.1:
     resolution: {integrity: sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A==}
@@ -2411,9 +2362,6 @@ packages:
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
 
-  linkify-it@4.0.1:
-    resolution: {integrity: sha512-C7bfi1UZmoj8+PQx22XyeXCuBlokoyWQL5pWSP+EI6nzRylyThouddufc2c1NDIcP9k5agmN9fLpA7VNJfIiqw==}
-
   load-json-file@1.1.0:
     resolution: {integrity: sha512-cy7ZdNRXdablkXYNI049pthVeXFurRyb9+hA/dZzerZ0pGTx42z+y+ssxBaVV2l70t1muq5IdKhn4UtcoGUY9A==}
     engines: {node: '>=0.10.0'}
@@ -2470,10 +2418,6 @@ packages:
     resolution: {integrity: sha512-4y7uGv8bd2WdM9vpQsiQNo41Ln1NvhvDRuVt0k2JZQ+ezN2uaQes7lZeZ+QQUHOLQAtDaBJ+7wCbi+ab/KFs+w==}
     engines: {node: '>=0.10.0'}
 
-  markdown-it@13.0.2:
-    resolution: {integrity: sha512-FtwnEuuK+2yVU7goGn/MJ0WBZMM9ZPgU9spqlFs7/A/pDIUNSOQZhUgOqYCficIuR2QaFnrt8LHqBWsbTAoI5w==}
-    hasBin: true
-
   marked@4.3.0:
     resolution: {integrity: sha512-PRsaiG84bK+AMvxziE/lCFss8juXjNaWzVbN5tXAm4XjeaS9NAHhop+PjQxz2A9h8Q4M/xGmzP8vqNwy6JeK0A==}
     engines: {node: '>= 12'}
@@ -2489,9 +2433,6 @@ packages:
 
   md5@2.3.0:
     resolution: {integrity: sha512-T1GITYmFaKuO91vxyoQMFETst+O71VUPEU3ze5GNzDm0OWdP8v1ziTaAEPUr/3kLsY3Sftgz242A1SetQiDL7g==}
-
-  mdurl@1.0.1:
-    resolution: {integrity: sha512-/sKlQJCBYVY9Ers9hqzKou4H6V5UWc/M59TH2dvkt+84itfnq7uFOMLpOiOS4ujvHP4etln18fmIxA5R5fll0g==}
 
   meow@13.2.0:
     resolution: {integrity: sha512-pxQJQzB6djGPXh08dacEloMFopsOqGVRKFPYvPOt9XDZ1HasbgDZA74CJGreSU4G3Ak7EFJGoiH2auq+yXISgA==}
@@ -3465,13 +3406,6 @@ packages:
     engines: {node: '>=4.2.0'}
     hasBin: true
 
-  typr.js@1.0.0:
-    resolution: {integrity: sha512-1fcCBnRerF4hLBrNVZyf6OwpWummpKomQ7N7OuWf3qzi4+XNSxtOnn3zvQlSwpV5SW/b0umULr5hQwOUNkZZUg==}
-    deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
-
-  uc.micro@1.0.6:
-    resolution: {integrity: sha512-8Y75pvTYkLJW2hWQHXxoqRgV7qb9B+9vFEtidML+7koHUFapnVJAZ6cKs+Qjz5Aw3aZWHMC6u0wJE3At+nSGwA==}
-
   unbox-primitive@1.1.0:
     resolution: {integrity: sha512-nWJ91DjeOkej/TA8pXQ3myruKpKEYgqvpw9lz4OPHj/NWFNluYrjbz9j01CJ8yKQd2g4jFoOkINCTW2I5LEEyw==}
     engines: {node: '>= 0.4'}
@@ -3940,15 +3874,9 @@ snapshots:
 
   '@types/estree@1.0.8': {}
 
-  '@types/event-emitter@0.3.5': {}
-
   '@types/json-schema@7.0.15': {}
 
   '@types/json5@0.0.29': {}
-
-  '@types/lodash@4.17.24': {}
-
-  '@types/marked@4.3.2': {}
 
   '@types/md5@2.3.6': {}
 
@@ -4141,7 +4069,8 @@ snapshots:
     dependencies:
       sprintf-js: 1.0.3
 
-  argparse@2.0.1: {}
+  argparse@2.0.1:
+    optional: true
 
   arr-diff@4.0.0: {}
 
@@ -4790,8 +4719,6 @@ snapshots:
     dependencies:
       ansi-colors: 4.1.3
       strip-ansi: 6.0.1
-
-  entities@3.0.1: {}
 
   env-paths@2.2.1:
     optional: true
@@ -6180,10 +6107,6 @@ snapshots:
   lines-and-columns@1.2.4:
     optional: true
 
-  linkify-it@4.0.1:
-    dependencies:
-      uc.micro: 1.0.6
-
   load-json-file@1.1.0:
     dependencies:
       graceful-fs: 4.2.11
@@ -6233,14 +6156,6 @@ snapshots:
     dependencies:
       object-visit: 1.0.1
 
-  markdown-it@13.0.2:
-    dependencies:
-      argparse: 2.0.1
-      entities: 3.0.1
-      linkify-it: 4.0.1
-      mdurl: 1.0.1
-      uc.micro: 1.0.6
-
   marked@4.3.0: {}
 
   matchdep@2.0.0:
@@ -6259,8 +6174,6 @@ snapshots:
       charenc: 0.0.2
       crypt: 0.0.2
       is-buffer: 1.1.6
-
-  mdurl@1.0.1: {}
 
   meow@13.2.0:
     optional: true
@@ -7343,10 +7256,6 @@ snapshots:
       typescript: 4.9.5
 
   typescript@4.9.5: {}
-
-  typr.js@1.0.0: {}
-
-  uc.micro@1.0.6: {}
 
   unbox-primitive@1.1.0:
     dependencies:
