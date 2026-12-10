@@ -2285,14 +2285,24 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 	const options = $qsa<HTMLLabelElement>(root, '.ans-videoquiz-opt label');
 	const inputs = options.map((option) => option.control);
 	const inputType = inputs[0]?.getAttribute('type')?.toLowerCase();
-	const titleNode = root.cloneNode(true) as HTMLElement;
-	titleNode.querySelectorAll('.ans-videoquiz-opt, #videoquiz-submit, button, input').forEach((node) => node.remove());
-	const title = extractTextWithImages(titleNode);
+	// 题干精确提取：克隆剔除法会把 .tkTopic_title（题型）与 .tkTopic_oper 操作区
+	// （“提交中/继续/回答正确/回答错误/回看”）混入题干导致题库搜不到，实测 HTML 验证后改用 .tkItem_title
+	const titleElement = root.querySelector<HTMLElement>('.tkItem_title');
+	let title: { text: string; images: string[] };
+	if (titleElement) {
+		title = extractTextWithImages(titleElement);
+	} else {
+		// 兜底：剔除题型与操作区后再提取
+		const titleNode = root.cloneNode(true) as HTMLElement;
+		titleNode
+			.querySelectorAll('.tkTopic_title, .tkTopic_oper, .ans-videoquiz-opt, button, input')
+			.forEach((node) => node.remove());
+		title = extractTextWithImages(titleNode);
+	}
 	const optionContents = options.map((option) => extractTextWithImages(option));
 	const optionTexts = optionContents.map(({ text }) => text);
 	const key = JSON.stringify([title.text, optionTexts]);
 	if (handled.has(key)) return;
-	handled.add(key);
 
 	const randomOption = (choices: HTMLLabelElement[]) => choices[Math.floor(Math.random() * choices.length)];
 	const submitAvailable = () => isCurrent() && !submit.matches(':disabled, [aria-disabled="true"]');
@@ -2326,11 +2336,14 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 				!(input as HTMLInputElement).disabled
 		)
 	) {
+		// 已采取随机作答动作，标记处理避免反复触发
+		handled.add(key);
 		answerRandomly();
 		return;
 	}
 	const { answererWrappers, period, answerSeparators } = CommonProject.scripts.settings.methods.getWorkOptions();
 	if (!answererWrappers.length) {
+		handled.add(key);
 		answerRandomly();
 		return;
 	}
@@ -2353,6 +2366,8 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 	});
 	const originalSelection = inputs.map((input) => input.checked);
 	ctx.searchInfos = await answerer(ctx.elements, ctx);
+	// 拿到搜索结果后再标记已处理：搜题失败（网络异常等）时下一次轮询仍可重试
+	handled.add(key);
 	if (!isCurrent()) return;
 	const selected = new Set<HTMLElement>();
 	const result = await createDefaultQuestionResolver(ctx, (_, index) => optionTexts[index])[type](
@@ -2383,8 +2398,64 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 	if (
 		submitAvailable() &&
 		inputs.every((input, index) => input.isConnected && input.checked === selected.has(options[index]))
-	)
+	) {
 		submit.click();
+		await handleVideoQuizResult(submit, isCurrent);
+	}
+}
+
+/**
+ * 处理视频弹题提交后的结果状态。
+ *
+ * 平台弹窗提交后不会自动关闭：答对显示 spanHas，答错显示 spanNot，
+ * 部分课程显示 spanNotBack（回答错误，需回看指定分钟数）。
+ * 若不做收尾，playFunction 会因弹窗仍在而拒绝恢复播放，导致视频卡死。
+ * 这里等待判分结果、点击“继续”关闭弹窗恢复播放，命中强制回看时提示用户。
+ */
+async function handleVideoQuizResult(submit: HTMLElement, isCurrent: () => boolean) {
+	const doc = submit.ownerDocument;
+	const visible = (id: string) => {
+		const el = doc.getElementById(id);
+		return (
+			!!el &&
+			el.getClientRects().length > 0 &&
+			el.ownerDocument.defaultView?.getComputedStyle(el).visibility === 'visible'
+		);
+	};
+
+	// 等待平台异步判分结果，最长 10 秒
+	const deadline = Date.now() + 10000;
+	let state: 'has' | 'not' | 'notBack' | '' = '';
+	while (Date.now() < deadline && isCurrent()) {
+		if (visible('spanNotBack')) {
+			state = 'notBack';
+			break;
+		}
+		if (visible('spanNot')) {
+			state = 'not';
+			break;
+		}
+		if (visible('spanHas')) {
+			state = 'has';
+			break;
+		}
+		await $.sleep(500);
+	}
+
+	if (state === 'has') {
+		$msgwc.success('视频题回答正确');
+	} else if (state === 'not') {
+		$msgwc.warn('视频题回答错误');
+	} else if (state === 'notBack') {
+		$msgwc.warn('视频题回答错误，平台要求回看后重试，请手动观看对应片段。');
+	}
+
+	// 点击“继续”关闭弹窗以恢复视频播放（答对答错都需关闭）
+	const continueBtn = doc.getElementById('videoquiz-continue');
+	if (isCurrent() && continueBtn && visible('videoquiz-continue')) {
+		continueBtn.click();
+		await $.sleep(1000);
+	}
 }
 
 /**
