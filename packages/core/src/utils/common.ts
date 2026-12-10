@@ -1,4 +1,13 @@
-import debounce from 'lodash/debounce';
+/**
+ * 防抖：延迟 wait 毫秒后执行，期间重复调用会重置计时。
+ */
+function debounce<T extends (...args: any[]) => void>(fn: T, wait: number): (...args: Parameters<T>) => void {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	return function (this: any, ...args: Parameters<T>) {
+		clearTimeout(timer);
+		timer = setTimeout(() => fn.apply(this, args), wait);
+	};
+}
 
 /**
  * 公共的工具库

@@ -26,7 +26,7 @@ import {
 	updateDynamicResult
 } from '../utils/work';
 
-import debounce from 'lodash/debounce';
+import { debounce } from '../utils/debounce';
 
 /**
  * 雨课堂作业/考试字体解密用的参考特征表（FRB2 位打包格式，wght 250 字重特征）。

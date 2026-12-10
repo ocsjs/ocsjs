@@ -1,4 +1,4 @@
-import debounce from 'lodash/debounce';
+import { debounce } from '../utils/debounce';
 import { RemotePlaywright, request } from '@ocsjs/core';
 import type { SearchInformation, SimplifyWorkResult } from '@ocsjs/core';
 import { markdown } from '../utils/markdown';
@@ -18,8 +18,7 @@ import {
 	MessageElement,
 	$menu
 } from 'easy-us';
-import semver_gt from 'semver/functions/gt';
-import semver_valid from 'semver/functions/valid';
+import { isValidVersion, isVersionGreater } from '../utils/version';
 import md5 from 'md5';
 import { CommonProject } from './common';
 import { CXProject, definedProjects, ICourseProject, IcveMoocProject, ZHSProject, ZJYProject } from '..';
@@ -925,7 +924,7 @@ export const BackgroundProject = Project.create({
 						const infos = $gm.getInfos();
 						if (infos) {
 							// 版本表达式验证
-							if (!!semver_valid(infos.script.version) === false) {
+							if (!isValidVersion(infos.script.version)) {
 								$message.error(`当前版本号 (${infos.script.version}) 不符合semver版本书写规范，请重新修改版本。`);
 								return;
 							}
@@ -939,7 +938,7 @@ export const BackgroundProject = Project.create({
 									// 跳过主动忽略的版本
 									this.cfg.ignoreVersions.includes(last) === false &&
 									// 版本比较
-									semver_gt(last, infos.script.version)
+									isVersionGreater(last, infos.script.version)
 								) {
 									const updatePage = this.startConfig?.updatePage || '';
 									// 弹窗接入全局队列（$modalq）：等待其他弹窗关闭后再展示，最长展示 30 秒防止阻塞队列
