@@ -161,11 +161,19 @@ export async function createUserScript(opts: CreateOptions) {
 	const content = [
 		// 创建脚本头部信息
 		createUserScriptMetadata(opts.metaDataFormatter, Object.assign(DEFAULT_METADATA, opts.metadata)),
-		requires,
+		// 资源声明（如内联样式表）置于顶部
 		resources,
+		requires,
 		// 合并入口文件
 		readFileSync(opts.entry).toString()
 	].join('\n'.repeat(2));
+
+	// 最终产物语法校验（只解析不执行），尽早暴露内联资源转义等问题
+	try {
+		new Function(content);
+	} catch (err) {
+		throw new Error(`生成的用户脚本存在语法错误，已终止输出: ${err}`);
+	}
 
 	writeFileSync(opts.dist, content);
 }

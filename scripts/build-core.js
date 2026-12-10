@@ -31,6 +31,10 @@ async function buildPackages() {
 	await execOut('vite build', { cwd: '../packages/core' });
 	await execOut('tsc', { cwd: '../packages/scripts' });
 	await execOut('vite build', { cwd: '../packages/scripts' });
+
+	// 基于 sourcemap 重构 dist/index.js 可读性布局：第三方库单行化 + 模块边界注释
+	const { injectModuleBoundaryComments } = require('./utils');
+	await injectModuleBoundaryComments(path.join(distResolvedPath, 'index.js'), path.resolve(__dirname, '..'));
 }
 
 const CSS_PATH = path.join(__dirname, '../packages/scripts/assets/css/style.css');
@@ -65,7 +69,23 @@ function createOptions(ocs) {
 	return {
 		parseRequire: true,
 		parseResource: true,
-		resourceBuilder: (key, value) => `const ${key} = \`${value}\`;`,
+		/**
+		 * 样式表单行化（仅去空白，不改写规则），消除脚本中的"CSS 密墙"；源码见 packages/scripts/assets/css。
+		 * 注意必须转义模板字符串特殊字符：esbuild 会把 CSS 中的 emoji 等字符转写为 \1f53d 这类
+		 * CSS 转义序列，直接嵌入模板字符串会因八进制转义（\1）报 SyntaxError。
+		 */
+		resourceBuilder: (key, value) => {
+			const css = require('./utils')
+				.minifyCssToSingleLine(value)
+				// 转义模板字符串特殊字符（运行时字符串与 CSS 原文一致）
+				.replace(/\\/g, '\\\\')
+				.replace(/`/g, '\\`')
+				.replace(/\$\{/g, '\\${');
+			return (
+				`// ── [资源] ${key}: 界面样式表（单行压缩，源码: packages/scripts/assets/css/style.less） ──\n` +
+				`const ${key} = \`${css}\`;`
+			);
+		},
 		metaDataFormatter: {
 			header: '==UserScript==',
 			footer: '==/UserScript==',
