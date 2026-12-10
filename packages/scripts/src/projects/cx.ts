@@ -1667,6 +1667,7 @@ const CXAnalyses = {
 	},
 	/** 是否为闯关模式，并且当前章节卡在最后一个待完成的任务点 */
 	async isStuckInBreakingMode() {
+		const BREAKING_RETRY_COUNT = 3;
 		if (this.isInSpecialMode()) {
 			const chapter = top?.document ? $qs(top.document, '.posCatalog_active') : undefined;
 			if (chapter) {
@@ -1675,13 +1676,14 @@ const CXAnalyses = {
 					// 超星好像会重绘组件，导致无法绑定属性到元素中，所以这里使用页面全局变量存储
 					const counter = (await $store.getTab('chapter_counter')) || Object.create({});
 					let count = Reflect.get(counter, id);
-					count = count ? count + 1 : 1;
-					Reflect.set(counter, id, count);
+					count = count ? count : 1;
 
 					let res = false;
-					if (count >= 3) {
+					if (count >= BREAKING_RETRY_COUNT) {
 						Reflect.set(counter, id, 1);
 						res = true;
+					} else {
+						Reflect.set(counter, id, count + 1);
 					}
 					await $store.setTab('chapter_counter', counter);
 					return res;
@@ -1940,12 +1942,18 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 				'1.👉 手动完成章节测试，然后手动点击下一章',
 				'2.🌐 题库方面： 尽量开启带有AI搜题功能的题库',
 				'3.⚙️ 设置推荐：',
-				$ui.notes([' 全局设置-提交率：强制提交', ' 全局设置-随机答题：开启', ' 全局设置-随机填空：开启'])
-			]),
+				$ui.notes([
+					' 学习设置-倍速：1x',
+					' 全局设置-提交率：强制提交',
+					' 全局设置-随机答题：开启',
+					' 全局设置-随机填空：开启'
+				])
+			]).outerHTML,
 			maskCloseable: true,
 			cancelButtonText: '我自己设置',
 			confirmButtonText: '自动应用推荐的设置',
 			onConfirm() {
+				CXProject.scripts.study.cfg.playbackRate = 1;
 				CommonProject.scripts.settings.cfg.upload = 'force';
 				CommonProject.scripts.settings.cfg['randomWork-choice'] = true;
 				CommonProject.scripts.settings.cfg['randomWork-complete'] = true;
