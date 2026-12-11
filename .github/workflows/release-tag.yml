@@ -1,8 +1,11 @@
 name: Release Tag
 
+# 用 push 而非 pull_request.closed 触发：
+# fork 仓库的 pull_request 事件不会下发 secrets（且 GITHUB_TOKEN 降级为只读），
+# 导致 RELEASE_PLEASE_TOKEN 为空、release-please 报 "token" 缺失（见 #421 合并后的失败运行）。
+# 合并 PR 到 5.0 必然产生 push 事件，push 在目标仓库上下文运行，secrets 与写权限完整。
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches:
       - "5.0"
 
@@ -14,8 +17,6 @@ permissions:
 
 jobs:
   release-tag:
-    # 只在 PR 被合并时执行
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v4
