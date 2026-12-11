@@ -973,7 +973,7 @@ function createYktAnswerWorker({
 	answerSeparators
 }: CommonWorkOptions) {
 	const redundanceWords = redundanceWordsText.split('\n').filter(Boolean);
-	const titleTransform = (titles: (HTMLElement | undefined)[]) =>
+	const titleTransform = (titles: (HTMLElement | null)[]) =>
 		titles
 			// 纯公式/图片题干 innerText 为空但仍是有效题目（公式会提取为 LaTeX 文本），不能过滤
 			.filter((t) => !!t && (!!t.textContent?.trim() || !!t.querySelector('img')))
@@ -1504,7 +1504,7 @@ function examination(opts: CommonWorkOptions) {
 	});
 
 	const redundanceWords = opts.redundanceWordsText.split('\n').filter(Boolean);
-	const titleTransform = (titles: (HTMLElement | undefined)[]) =>
+	const titleTransform = (titles: (HTMLElement | null)[]) =>
 		titles
 			.filter((t) => t?.innerText)
 			.map((t) =>

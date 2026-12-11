@@ -3,25 +3,19 @@ import { SearchInformation } from '../answer-wrapper/interface';
 export type ElementResolver<R> = (root: HTMLElement | Document) => R;
 export type RawElements = Record<
 	string | symbol,
-	string | ElementResolver<(HTMLElement | null | undefined)[]> | ElementResolver<HTMLElement | null | undefined>[]
+	string | ElementResolver<(HTMLElement | null)[]> | ElementResolver<HTMLElement | null>[]
 > & {
 	/** 题目元素选择器（复数，允许多个题干片段） */
-	titles?:
-		| string
-		| ElementResolver<(HTMLElement | null | undefined)[]>
-		| ElementResolver<HTMLElement | null | undefined>[];
+	titles?: string | ElementResolver<(HTMLElement | null)[]> | ElementResolver<HTMLElement | null>[];
 	/** 题目选项的元素选择器 */
-	options?:
-		| string
-		| ElementResolver<(HTMLElement | null | undefined)[]>
-		| ElementResolver<HTMLElement | null | undefined>[];
+	options?: string | ElementResolver<(HTMLElement | null)[]> | ElementResolver<HTMLElement | null>[];
 };
 
 export type SearchedElements<E, T> = Record<keyof E, T> & {
 	/** 题目元素选择器（复数，允许多个题干片段） */
-	titles?: T extends Array<infer ArrayType> ? (undefined | ArrayType)[] : T;
+	titles?: T extends Array<infer ArrayType> ? (ArrayType | null)[] : T;
 	/** 题目选项的元素选择器 */
-	options?: T extends Array<infer ArrayType> ? (undefined | ArrayType)[] : T;
+	options?: T extends Array<infer ArrayType> ? (ArrayType | null)[] : T;
 	/**
 	 * 预计算元素集模式下随元素集传入的题目根元素。
 	 * 常规模式下由 WorkOptions.root 提供，此处为 undefined。
@@ -48,10 +42,10 @@ export type SearchedElements<E, T> = Record<keyof E, T> & {
 export type PrecomputedElements<E extends RawElements = RawElements> = {
 	/** 该题的根元素，替代 WorkOptions.root */
 	root: HTMLElement;
-	/** 题干元素（允许 undefined，答题器会自动过滤） */
-	titles?: (HTMLElement | undefined)[];
-	/** 选项元素（允许 undefined，答题器会自动过滤） */
-	options?: (HTMLElement | undefined)[];
+	/** 题干元素（对齐 querySelector：允许 null，答题器会自动过滤） */
+	titles?: (HTMLElement | null)[];
+	/** 选项元素（对齐 querySelector：允许 null，答题器会自动过滤） */
+	options?: (HTMLElement | null)[];
 } & {
 	/** 任意自定义搜集结果，原样进入 ctx.elements */
 	[K in Exclude<keyof E, 'root' | 'titles' | 'options'>]?: E[K] | any;

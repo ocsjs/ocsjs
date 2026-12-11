@@ -494,7 +494,7 @@ export function extractTextWithImages(
  */
 export function simplifyWorkResult(
 	wr: WorkResult<any>,
-	titleTransform?: (title: (HTMLElement | undefined)[], index: number) => string,
+	titleTransform?: (title: (HTMLElement | null)[], index: number) => string,
 	index = 0
 ): SimplifyWorkResult {
 	const question =
@@ -530,7 +530,7 @@ export function simplifyWorkResult(
  */
 export function updateDynamicResult(
 	current: WorkResult<any>,
-	titleTransform?: (title: (HTMLElement | undefined)[], index: number) => string
+	titleTransform?: (title: (HTMLElement | null)[], index: number) => string
 ) {
 	return CommonProject.scripts.workResults.methods.append(simplifyWorkResult(current, titleTransform));
 }
@@ -611,7 +611,7 @@ export function createCommonAnswerer(options: {
 					? options.optionsTransform(elements, ctx)
 					: (ctx.elements.options ?? [])
 							.filter(Boolean)
-							.map((o: HTMLElement | undefined) => o!.innerText)
+							.map((o: HTMLElement | null) => o!.innerText)
 							.join('\n')
 			);
 			const questionHasImages =

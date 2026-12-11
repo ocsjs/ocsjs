@@ -748,7 +748,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 
 	console.log({ answererWrappers, period, thread });
 
-	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransformWithImages = (titles: (HTMLElement | null)[]) => {
 		const images: string[] = [];
 		const text = titles
 			.filter((t) => t?.innerText || t?.querySelector('img'))
@@ -767,7 +767,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		return { text, images };
 	};
 	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
+	const titleTransform = (titles: (HTMLElement | null)[]) => titleTransformWithImages(titles).text;
 
 	function getType(options: HTMLElement[]) {
 		const radio_len = options
@@ -925,7 +925,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 
 	console.log({ answererWrappers, period, thread });
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]): { text: string; images: string[] } => {
+	const titleTransform = (titles: (HTMLElement | null)[]): { text: string; images: string[] } => {
 		const images: string[] = [];
 		const text = titles
 			.filter((t) => t?.innerText || t?.querySelector('img'))
@@ -942,7 +942,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 		return { text, images };
 	};
 	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-	const titleText = (titles: (HTMLElement | undefined)[]) => titleTransform(titles).text;
+	const titleText = (titles: (HTMLElement | null)[]) => titleTransform(titles).text;
 
 	function getType(options: HTMLElement[]) {
 		const radio_len = options

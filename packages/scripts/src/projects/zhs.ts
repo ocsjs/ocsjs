@@ -2926,7 +2926,7 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
 	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransform = (titles: (HTMLElement | null)[]) => {
 		return titles
 			.filter((t) => t?.innerText)
 			.map((t) => (t ? extractTextWithImages(t).text : ''))
@@ -3034,7 +3034,7 @@ function smartWork(
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
 	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
-	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransformWithImages = (titles: (HTMLElement | null)[]) => {
 		const results = titles
 			.filter((t) => t?.innerText)
 			.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
@@ -3043,7 +3043,7 @@ function smartWork(
 			images: results.flatMap((r) => r.images)
 		};
 	};
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
+	const titleTransform = (titles: (HTMLElement | null)[]) => titleTransformWithImages(titles).text;
 
 	const worker = new OCSWorker({
 		root: '.questionContent',
@@ -3178,7 +3178,7 @@ function smartExam(
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
 	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
-	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransformWithImages = (titles: (HTMLElement | null)[]) => {
 		const results = titles
 			.filter((t) => t?.innerText)
 			.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
@@ -3187,7 +3187,7 @@ function smartExam(
 			images: results.flatMap((r) => r.images)
 		};
 	};
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => titleTransformWithImages(titles).text;
+	const titleTransform = (titles: (HTMLElement | null)[]) => titleTransformWithImages(titles).text;
 
 	const worker = new OCSWorker({
 		root: '.question-area-content',
@@ -3324,7 +3324,7 @@ function fusioncourseWork(
 		questionPositionSyncHandlerType: 'zhs-fusion'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransform = (titles: (HTMLElement | null)[]) => {
 		return (
 			titles
 				.filter((t) => !!t && (!!t.textContent?.trim() || !!t.querySelector('img,mjx-container')))
@@ -3460,7 +3460,7 @@ function hikeWork(
 		dynamic: true
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransform = (titles: (HTMLElement | null)[]) => {
 		return titles
 			.filter((t) => t?.innerText)
 			.map((t) => (t ? extractTextWithImages(t).text : ''))
@@ -3579,7 +3579,7 @@ function hikeHomework(
 	// 	questionPositionSyncHandlerType: 'zhs-hike'
 	// });
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransform = (titles: (HTMLElement | null)[]) => {
 		return (
 			titles
 				// 纯公式题干 innerText 为空（mjx-container 为 SVG 渲染），不能过滤，

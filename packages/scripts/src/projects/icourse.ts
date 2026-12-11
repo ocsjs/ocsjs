@@ -703,7 +703,7 @@ function workAndExam(
 		questionPositionSyncHandlerType: 'icourse'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]): { text: string; images: string[] } => {
+	const titleTransform = (titles: (HTMLElement | null)[]): { text: string; images: string[] } => {
 		const images: string[] = [];
 		const text = removeRedundantWords(
 			titles
@@ -726,7 +726,7 @@ function workAndExam(
 		return { text, images };
 	};
 	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-	const titleText = (titles: (HTMLElement | undefined)[]) => titleTransform(titles).text;
+	const titleText = (titles: (HTMLElement | null)[]) => titleTransform(titles).text;
 	const work_type = type;
 
 	/** 新建答题器 */
@@ -868,7 +868,7 @@ function chapter_v2(
 	rp: RemotePage,
 	{ answererWrappers, redundanceWordsText, upload, stopSecondWhenFinish, answerSeparators }: CommonWorkOptions
 ) {
-	const titleTransform = (titles: (HTMLElement | undefined)[]): { text: string; images: string[] } => {
+	const titleTransform = (titles: (HTMLElement | null)[]): { text: string; images: string[] } => {
 		const images: string[] = [];
 		const text = removeRedundantWords(
 			titles
@@ -891,7 +891,7 @@ function chapter_v2(
 		return { text, images };
 	};
 	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-	const titleText = (titles: (HTMLElement | undefined)[]) => titleTransform(titles).text;
+	const titleText = (titles: (HTMLElement | null)[]) => titleTransform(titles).text;
 
 	/** 新建答题器 */
 	const worker = new OCSWorker({

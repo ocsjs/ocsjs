@@ -664,7 +664,7 @@ function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, a
 		questionPositionSyncHandlerType: 'zjy'
 	});
 
-	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
+	const titleTransform = (titles: (HTMLElement | null)[]) => {
 		return titles
 			.filter((t) => t?.innerText)
 			.map((t) => t?.innerText)
