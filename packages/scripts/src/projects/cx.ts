@@ -2660,6 +2660,29 @@ const JobRunner = {
 		// 必须先等待该文档字体解密完成，再广播状态/获取题目元素，否则第一题会以密文搜题导致乱码
 		await ensureCxFontDecrypted(frameWindow!.document);
 
+		// 等待章节测试题目区域内的资源加载完毕（图片/视频/音频），加载失败的资源重试一次；
+		// 超时（全局设置-高级设置-资源等待超时，默认 60 秒）则直接退出自动答题
+		const resourceWaitTimeout = (CommonProject.scripts.settings.cfg.resourceWaitTimeout || 60) * 1000;
+		// 资源较多时提示用户等待时间
+		const resourceCount = countQuestionResources(frameWindow!.document);
+		let resourceWaitMessage: MessageElement | undefined;
+		if (resourceCount >= 2) {
+			resourceWaitMessage = $message.info({
+				content: `检测到 ${resourceCount} 个文件资源，正在等待加载（最长 ${resourceWaitTimeout / 1000} 秒）...`,
+				duration: 0
+			});
+		}
+		try {
+			await waitForQuestionResources(frameWindow!.document, resourceWaitTimeout);
+		} catch (err) {
+			const msg = String(err instanceof Error ? err.message : err) + '，已退出自动答题，请检查网络后重试。';
+			$console.error(msg);
+			$message.error({ content: msg, duration: 0 });
+			return;
+		} finally {
+			resourceWaitMessage?.remove();
+		}
+
 		// 章节测试未使用 commonWork，这里手动触发状态更新
 		CommonEvents.emitWorkerStateChange('start');
 
@@ -3181,6 +3204,146 @@ export function resolveCxLineAnswer(
 
 	// 字母答案（`B`、`1-B` 去除前缀后）
 	return /^[A-Za-z]$/.test(body) ? body.toUpperCase() : undefined;
+}
+
+/**
+ * 需要等待的题目资源选择器：
+ * 仅统计 .TiMu 题目区域内、搜题实际依赖的超星资源——
+ * 题目图片（/star3/origin）、附件视频（/attachment）、音频（/audioplay）。
+ */
+const QUESTION_RESOURCE_SELECTOR = [
+	'img[src*="/star3/origin"]',
+	'video[src*="/attachment"]',
+	'audio[src*="/audioplay"]'
+]
+	.map((e) => `.TiMu ${e}`)
+	.join(', ');
+
+/**
+ * 列出题目资源（有 src 且已挂载；选择器本身已带 src 条件，此处为防御性过滤）。
+ * 仅统计当前文档直属资源：querySelectorAll 不会进入 iframe 的 contentDocument，
+ * iframe 内部（如 ueditor 编辑器内容）的嵌套资源不参与计算。
+ */
+function listQuestionResources(doc: Document): HTMLElement[] {
+	return Array.from(doc.querySelectorAll<HTMLElement>(QUESTION_RESOURCE_SELECTOR)).filter(
+		(el) => el.isConnected && !!el.getAttribute('src')
+	);
+}
+
+/** 统计题目资源数量 */
+export function countQuestionResources(doc: Document): number {
+	return listQuestionResources(doc).length;
+}
+
+/**
+ * 章节测试资源等待：
+ * - 等待题目区域内的图片/视频/音频资源加载完成后再开始答题（图片题/连线题依赖资源内容搜题）
+ * - 某个资源加载失败时重试一次（重赋值 src / 调用 load() 触发重新加载），重试后仍失败则跳过、不阻塞整体
+ * - 超过超时时间仍未完成时抛出错误，由调用方退出自动答题
+ * - media 元素为 preload="none" 且尚未开始加载时跳过（不会主动加载，等下去只会超时）
+ *
+ * 注意：元素来自 iframe 文档（不同 realm），必须用 tagName 判断类型，不能用 instanceof。
+ *
+ * @param doc     题目所在文档（章节测试位于 iframe 内）
+ * @param timeout 超时时间（毫秒），默认 60 秒（1 分钟）
+ */
+export function waitForQuestionResources(doc: Document, timeout = 60 * 1000): Promise<void> {
+	const resources = listQuestionResources(doc);
+	if (resources.length === 0) {
+		return Promise.resolve();
+	}
+
+	type State = 'pending' | 'loaded' | 'error';
+
+	const stateOf = (el: HTMLElement): State => {
+		const tag = el.tagName;
+		if (tag === 'IMG') {
+			const img = el as HTMLImageElement;
+			return img.complete ? (img.naturalWidth > 0 ? 'loaded' : 'error') : 'pending';
+		}
+		if (tag === 'VIDEO' || tag === 'AUDIO') {
+			const media = el as HTMLMediaElement;
+			if (media.error) return 'error';
+			return media.readyState >= 2 ? 'loaded' : 'pending';
+		}
+		if (tag === 'IFRAME') {
+			// 跨域 iframe 读取不到内容状态（contentDocument 为 null），视为已加载，不做无谓等待
+			const frame = el as HTMLIFrameElement;
+			return frame.contentDocument
+				? frame.contentDocument.readyState === 'complete'
+					? 'loaded'
+					: 'pending'
+				: 'loaded';
+		}
+		return 'loaded';
+	};
+
+	const reload = (el: HTMLElement) => {
+		try {
+			const src = el.getAttribute('src') || '';
+			if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') {
+				(el as HTMLMediaElement).load();
+			} else {
+				// 先清空再赋值，强制浏览器重新发起请求
+				el.setAttribute('src', '');
+				el.setAttribute('src', src);
+			}
+		} catch {
+			// 忽略重载异常
+		}
+	};
+
+	/** 加载失败重试一次；重试后仍失败则跳过（不阻塞整体） */
+	const retry = (el: HTMLElement, retried: boolean): Promise<void> => {
+		const src = el.getAttribute('src');
+		if (retried) {
+			console.warn(`资源重试加载后仍失败，跳过：${src}`);
+			return Promise.resolve();
+		}
+		console.warn(`资源加载失败，重试一次：${src}`);
+		reload(el);
+		return waitOne(el, true);
+	};
+
+	function waitOne(el: HTMLElement, retried: boolean): Promise<void> {
+		const state = stateOf(el);
+		// 加载/失败事件可能在监听前已触发，需优先判断当前状态
+		if (state === 'loaded') return Promise.resolve();
+		if (state === 'error') return retry(el, retried);
+		return new Promise<void>((resolve) => {
+			const isMedia = el.tagName === 'VIDEO' || el.tagName === 'AUDIO';
+			const okEvent = isMedia ? 'loadeddata' : 'load';
+			const cleanup = () => {
+				el.removeEventListener(okEvent, onOk);
+				el.removeEventListener('error', onError);
+			};
+			const onOk = () => {
+				cleanup();
+				resolve();
+			};
+			const onError = () => {
+				cleanup();
+				retry(el, retried).then(resolve);
+			};
+			el.addEventListener(okEvent, onOk);
+			el.addEventListener('error', onError);
+		});
+	}
+
+	return Promise.race([
+		Promise.all(
+			resources
+				// preload="none" 且未开始加载的媒体不会主动加载，跳过避免假超时
+				.filter((el) => {
+					const isMedia = el.tagName === 'VIDEO' || el.tagName === 'AUDIO';
+					return !(isMedia && (el as HTMLMediaElement).preload === 'none' && (el as HTMLMediaElement).readyState === 0);
+				})
+				.map((el) => waitOne(el, false))
+		).then(() => undefined),
+		new Promise<never>((resolve, reject) =>
+			setTimeout(() => reject(new Error(`题目资源加载超时（${timeout / 1000}秒）`)), timeout)
+		)
+	]);
 }
 
 /** 阅读理解和完形填空的共同处理器 */

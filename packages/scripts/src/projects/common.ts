@@ -1094,6 +1094,22 @@ export const CommonProject = Project.create({
 					defaultValue: 120,
 					suffixSlot: (_, el) => createConfigResetBtn(el)
 				},
+				resourceWaitTimeout: {
+					showIf: 'common.settings.advancedSettings',
+					elementClassName: 'config-details',
+					label: '资源等待超时（秒）',
+					attrs: {
+						type: 'number',
+						min: 5,
+						step: 1,
+						max: 600,
+						title:
+							'答题前等待题目中的图片/视频/音频等资源加载完成的最长时间（秒），超时后退出自动答题；' +
+							'加载失败的资源会自动重试一次，重试仍失败的资源会被跳过。'
+					},
+					defaultValue: 60,
+					suffixSlot: (_, el) => createConfigResetBtn(el)
+				},
 				stopSecondWhenFinish: {
 					showIf: 'common.settings.advancedSettings',
 					elementClassName: 'config-details',
