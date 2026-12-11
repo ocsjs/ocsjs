@@ -112,7 +112,7 @@ function createOptions(ocs) {
 				'enncy.cn',
 				'icodef.com',
 				'ocsjs.com',
-				'zaizhexue.top',
+				'zerrorai.com',
 				'localhost',
 				'127.0.0.1',
 				// 智慧树阿里云资源，应用： 图片题资源访问
