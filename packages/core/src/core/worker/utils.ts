@@ -253,6 +253,8 @@ export function splitAnswerBySpaceSafely(answer: string, maxLengthRatio = 3): st
 /**
  * 编号列表答案拆分：将 `1. xxx 2. yyy 3. zzz` 这类答案拆成多个填空答案。
  *
+ * 同时兼容极端格式：编号后无句点、仅空格分隔，例如 `1 vitamins 2 calories ...`。
+ *
  * 适用条件（避免误拆正常句子）：
  * - 至少两个编号项；
  * - 编号从 0 或 1 开始且严格递增；
@@ -261,6 +263,7 @@ export function splitAnswerBySpaceSafely(answer: string, maxLengthRatio = 3): st
  * 支持中英文常见前缀与全角句点，例如：
  * `AI. 1. check 2. A couple of 3. definitely`
  * `答案：1．第一空 2．第二空`
+ * `1 vitamins 2 calories 3 cardio`
  *
  * @returns 拆分后的答案数组；不满足条件时返回 undefined
  */
@@ -268,8 +271,11 @@ export function splitAnswerByNumberedList(answer: string): string[] | undefined 
 	const text = answer.trim();
 	if (!text) return undefined;
 
-	// 编号前允许是段首、空白或常见分隔符；编号后必须紧跟句点和空白（用户规则 \d\.\s）
-	const markerRe = /(^|[\s：:，,;；(（])(\d+)[.．]\s+/g;
+	// 编号前允许是段首、空白或常见分隔符；
+	// 句点存在时其后必须是空白或中文字符（`1. 第一空`、`1．第一空` 均可），
+	// 排除 `1.2`（小数）与 `1.a`（字母子项）这类非列表编号；
+	// 句点省略时必须有空白分隔（`1 第一空`）
+	const markerRe = /(^|[\s：:，,;；(（])(\d+)(?:[.．](?:\s+|(?=[一-鿿＀-￯]))|\s+)/g;
 	const markers: { num: number; numberStart: number; contentStart: number }[] = [];
 	let match: RegExpExecArray | null;
 	while ((match = markerRe.exec(text))) {

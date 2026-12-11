@@ -2255,6 +2255,66 @@
 			"a": "我爱 machine learning",
 			"blanks": 2,
 			"expect": []
+		},
+		{
+			"a": "AI. 1. check 2. A couple of 3. definitely 4. available 5. invested 6. driver's license 7. passport 8. account 9. deposit 10. withdraw",
+			"blanks": 10,
+			"expect": [
+				"check",
+				"A couple of",
+				"definitely",
+				"available",
+				"invested",
+				"driver's license",
+				"passport",
+				"account",
+				"deposit",
+				"withdraw"
+			]
+		},
+		{
+			"a": "AI. 1. check 2. A couple of 3. definitely",
+			"blanks": 4,
+			"expect": []
+		},
+		{
+			"a": "1 vitamins 2 calories 3 cardio 4 stretch 5 weights 6 workout 7 routine 8 treadmill 9 muscles 10 yoga",
+			"blanks": 10,
+			"expect": [
+				"vitamins",
+				"calories",
+				"cardio",
+				"stretch",
+				"weights",
+				"workout",
+				"routine",
+				"treadmill",
+				"muscles",
+				"yoga"
+			]
+		},
+		{
+			"a": "1 vitamins 2 calories 3 cardio",
+			"blanks": 4,
+			"expect": []
+		},
+		{
+			"a": "1. a 3. b",
+			"blanks": 2,
+			"expect": []
+		},
+		{
+			"a": "答案：1．第一空 2．第二空",
+			"blanks": 2,
+			"expect": [
+				"第一空",
+				"第二空"
+			]
+		},
+		{
+			"a": "1.2 xxx 2. yyy",
+			"blanks": 2,
+			"expect": []
 		}
 	],
 	"spaceFallback": [
@@ -2320,6 +2380,105 @@
 		},
 		{
 			"a": "我爱 machine learning",
+			"expect": []
+		}
+	],
+	"numberedList": [
+		{
+			"a": "1. check 2. A couple of 3. definitely",
+			"expect": [
+				"check",
+				"A couple of",
+				"definitely"
+			]
+		},
+		{
+			"a": "1 vitamins 2 calories 3 cardio",
+			"expect": [
+				"vitamins",
+				"calories",
+				"cardio"
+			]
+		},
+		{
+			"a": "AI. 1. check 2. available",
+			"expect": [
+				"check",
+				"available"
+			]
+		},
+		{
+			"a": "答案：1．第一空 2．第二空",
+			"expect": [
+				"第一空",
+				"第二空"
+			]
+		},
+		{
+			"a": "0 a 1 b",
+			"expect": [
+				"a",
+				"b"
+			]
+		},
+		{
+			"a": "1. a 3. b",
+			"expect": []
+		},
+		{
+			"a": "2. a 3. b",
+			"expect": []
+		},
+		{
+			"a": "1. only",
+			"expect": []
+		},
+		{
+			"a": "共 1 个结果",
+			"expect": []
+		},
+		{
+			"a": "1. a 2.",
+			"expect": []
+		},
+		{
+			"a": "this is normal answer",
+			"expect": []
+		},
+		{
+			"a": "1.5 kg 2. x",
+			"expect": []
+		},
+		{
+			"a": "版本 2024 更新 2025 继续",
+			"expect": []
+		},
+		{
+			"a": "1.2 xxx",
+			"expect": []
+		},
+		{
+			"a": "1.2 xxx 2. yyy",
+			"expect": []
+		},
+		{
+			"a": "1.a 2.b",
+			"expect": []
+		},
+		{
+			"a": "1. 2. 3.",
+			"expect": []
+		},
+		{
+			"a": "答案 1.2 分，正确 2.3 分",
+			"expect": []
+		},
+		{
+			"a": "第一题 1.xxx 2.xxx",
+			"expect": []
+		},
+		{
+			"a": "1.check 2.available",
 			"expect": []
 		}
 	]

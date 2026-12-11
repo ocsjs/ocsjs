@@ -8,6 +8,7 @@
  * pnpm test -- --filter 判断
  * pnpm test -- --filter 填空
  * pnpm test -- --filter 空格
+ * pnpm test -- --filter 编号
  *
  * 用例维护：编辑 tests/cases.json 即可，无需改本文件
  */
@@ -17,7 +18,11 @@ import { resolveMultiple, disambiguateSimilarOptions } from '../packages/core/sr
 import { resolveJudgement } from '../packages/core/src/core/worker/resolvers/judgement';
 import { resolveCompletion } from '../packages/core/src/core/worker/resolvers/completion';
 import { answerSimilar, removeRedundant } from '../packages/core/src/core/utils/string';
-import { splitAnswer, splitAnswerBySpaceSafely } from '../packages/core/src/core/worker/utils';
+import {
+	splitAnswer,
+	splitAnswerBySpaceSafely,
+	splitAnswerByNumberedList
+} from '../packages/core/src/core/worker/utils';
 import _cases from './cases.json';
 const cases = _cases as Cases;
 
@@ -50,6 +55,8 @@ interface Cases {
 	judgement: OptionCase[];
 	completion: CompletionCase[];
 	spaceFallback: SpaceFallbackCase[];
+	/** 编号列表拆分用例（expect 为空数组表示应返回 undefined） */
+	numberedList: SpaceFallbackCase[];
 }
 
 // ========== 工具 ==========
@@ -197,6 +204,19 @@ if (section('填空题')) {
 if (section('空格兜底')) {
 	for (const c of cases.spaceFallback) {
 		const actual = splitAnswerBySpaceSafely(c.a) ?? [];
+		okStrArr(actual, c.expect, `答案=${JSON.stringify(c.a)}`);
+	}
+}
+
+// ========== 编号列表拆分 ==========
+//
+// splitAnswerByNumberedList 直接单测：
+// 支持 `1. xxx 2. yyy` 与仅空格分隔的 `1 xxx 2 yyy` 两种编号格式；
+// 编号必须连续递增、每项非空，否则返回 undefined（用 expect: [] 表示）
+
+if (section('编号列表')) {
+	for (const c of cases.numberedList) {
+		const actual = splitAnswerByNumberedList(c.a) ?? [];
 		okStrArr(actual, c.expect, `答案=${JSON.stringify(c.a)}`);
 	}
 }
