@@ -1,4 +1,4 @@
-import { $elements, h, $ui } from 'easy-us';
+import { $elements, $gm, h, $ui } from 'easy-us';
 import { BackgroundProject } from '../projects/background';
 import { logoSvg } from './ui';
 
@@ -201,6 +201,11 @@ export function initEdgeMinimize(retry = 3) {
 			title: '点击展开窗口，或沿边缘拖动'
 		})
 	);
+	// 图标下方显示版本号小字，便于从截图中识别当前版本
+	const version = $gm.getInfos()?.script?.version;
+	if (version) {
+		edgeIcon.append(h('span', { className: 'edge-minimize-version' }, `v${version}`));
+	}
 	container.append(edgeIcon);
 	enableIconDraggable(edgeIcon, container);
 

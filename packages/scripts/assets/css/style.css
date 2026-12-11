@@ -1838,8 +1838,10 @@ container-element.edge-minimize .message-container {
 }
 container-element.edge-minimize .edge-minimize-icon {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   width: 64px;
   height: 64px;
   cursor: pointer;
@@ -1848,6 +1850,14 @@ container-element.edge-minimize .edge-minimize-icon {
 container-element.edge-minimize .edge-minimize-icon svg {
   width: 42px;
   height: 42px;
+}
+container-element.edge-minimize .edge-minimize-icon .edge-minimize-version {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 1;
+  color: black;
+  white-space: nowrap;
 }
 container-element.edge-minimize.edge-left {
   border-radius: 0 12px 12px 0;
