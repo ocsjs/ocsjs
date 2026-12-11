@@ -2,20 +2,31 @@ const { exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-/** 将 exec 错误信息输出到 stdout */
+/**
+ * 将 exec 错误信息输出到 stdout
+ * @param {string} command
+ * @param {...any} opts
+ */
 function execOut(command, ...opts) {
-	const cmd = exec(command, ...opts);
-	cmd.stdout.pipe(process.stdout);
-	cmd.stderr.pipe(process.stdout);
+	const cmd = opts.length > 1 ? exec(command, opts[0], opts[1]) : exec(command, opts[0]);
+	cmd.stdout?.pipe(process.stdout);
+	cmd.stderr?.pipe(process.stdout);
 	return cmd;
 }
 
 exports.execOut = execOut;
 
+/** @param {unknown} err */
+const errMsg = (err) => (err instanceof Error ? err.message : String(err));
+
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const BASE64_MAP = new Map([...BASE64_CHARS].map((c, i) => [c, i]));
 
-/** 解码 sourcemap mappings 中的一个 VLQ 段，返回数值数组 */
+/**
+ * 解码 sourcemap mappings 中的一个 VLQ 段，返回数值数组
+ * @param {string} segment
+ * @returns {number[]}
+ */
 function decodeVlqSegment(segment) {
 	const result = [];
 	let shift = 0;
@@ -43,6 +54,7 @@ function decodeVlqSegment(segment) {
 
 /**
  * 解析 sourcemap mappings，返回每个源文件在产物中的最小行号（0 基）。
+ * @param {{ mappings: string, sources: string[] }} map
  * @returns {Map<string, number>} source 相对路径 -> 产物行号
  */
 function parseModuleStartLines(map) {
@@ -99,6 +111,7 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 	const mapDir = path.dirname(mapPath);
 	const startLines = parseModuleStartLines(map);
 
+	/** @param {string} source */
 	const toLabel = (source) => {
 		const absolute = path.resolve(mapDir, source).replace(/\\/g, '/');
 		const nmIndex = absolute.lastIndexOf('node_modules/');
@@ -121,7 +134,10 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 		.map(([source, line]) => ({ line, label: toLabel(source) }))
 		.sort((a, b) => a.line - b.line);
 
-	/** 切分模块段（按下个模块的首个映射行为界） */
+	/**
+	 * @typedef {{ label: string, isLib: boolean, lines: string[] }} ModuleSection
+	 */
+	/** 切分模块段（按下个模块的首个映射行为界） @type {ModuleSection[]} */
 	const sections = [];
 	for (let i = 0; i < inserts.length; i++) {
 		const start = inserts[i].line;
@@ -138,8 +154,10 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 	// 第一个模块之前的内容（UMD 包装头、'use strict'、构建工具 helper 等）保持原位
 	const prelude = inserts.length ? lines.slice(0, inserts[0].line).join('\n') : code;
 
+	/** @param {string[]} sectionLines */
 	const tryParse = (sectionLines) => {
 		try {
+			// eslint-disable-next-line no-new, no-new-func
 			new Function(sectionLines.join('\n'));
 			return true;
 		} catch {
@@ -151,56 +169,67 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 	const SENTINEL_RE = /\/\*!OCSMOD(\d+)\*\//;
 
 	/**
+	 * 组合搜索边缘借行修复：从上段尾部借 p 行、下段头部借 n 行使整段可解析。
+	 * CJS 模块会被 commonjs 插件包一层 wrapper（首尾行不参与 sourcemap 映射），
+	 * 按"首个映射行"切分时 wrapper 的开头落在上一个段尾部、结尾留在当前段，
+	 * 需要在两侧借行补全。
+	 *
+	 * @param {string[]} workLines 当前段全部行
+	 * @param {ModuleSection | null} prev 上一个段（可借尾部行）
+	 * @param {ModuleSection | null} next 下一个段（可借头部行）
+	 * @returns {{ head: string[], tail: string[] } | null} 借到的首/尾行，无法修复返回 null
+	 */
+	const findEdgeRepair = (workLines, prev, next) => {
+		for (let total = 1; total <= 8; total++) {
+			for (let p = 0; p <= total; p++) {
+				const n = total - p;
+				if (p > 0 && (!prev || prev.lines.length <= p)) {
+					continue;
+				}
+				if (n > 0 && (!next || next.lines.length <= n)) {
+					continue;
+				}
+				const head = p > 0 && prev ? prev.lines.slice(-p) : [];
+				const tail = n > 0 && next ? next.lines.slice(0, n) : [];
+				if (tryParse([...head, ...workLines, ...tail])) {
+					return { head, tail };
+				}
+			}
+		}
+		return null;
+	};
+
+	/**
 	 * 单行化一段连续的第三方库区。
 	 *
-	 * CJS 模块会被 commonjs 插件包一层 wrapper（首尾行不参与 sourcemap 映射），
-	 * 因此先从相邻区域借行使整段可解析，再在每个模块首行前插入合法注释哨兵
+	 * 先从相邻区域借行使整段可解析，再在每个模块首行前插入合法注释哨兵
 	 * （legal comment 在 esbuild 空白压缩中原位保留），整段单行化后按哨兵拆分，
 	 * 得到每模块一行注释 + 一行代码。
 	 *
-	 * @param {object[]} run 连续的库模块段
-	 * @param {object|null} prev 上一个段（可借尾部行）
-	 * @param {object|null} next 下一个段（可借头部行）
+	 * @param {ModuleSection[]} run 连续的库模块段
+	 * @param {ModuleSection | null} prev 上一个段（可借尾部行）
+	 * @param {ModuleSection | null} next 下一个段（可借头部行）
 	 * @returns {Promise<string[]>}
 	 */
 	const compactLibRun = async (run, prev, next) => {
+		/** @type {string[]} */
 		const headBorrow = [];
+		/** @type {string[]} */
 		const tailBorrow = [];
-		let workLines = [...headBorrow, ...run.flatMap((s) => s.lines), ...tailBorrow];
+		const workLines = run.flatMap((s) => s.lines);
 
-		// 边缘借行修复：组合尝试从上段尾部借 p 行、从下段头部借 n 行，直至整段可解析
+		// 边缘借行修复
 		if (!tryParse(workLines)) {
-			let repaired = false;
-			outer: for (let total = 1; total <= 8; total++) {
-				for (let p = 0; p <= total; p++) {
-					const n = total - p;
-					if (p > 0 && (!prev || prev.lines.length <= p)) {
-						continue;
-					}
-					if (n > 0 && (!next || next.lines.length <= n)) {
-						continue;
-					}
-					const candidate = [
-						...(p > 0 ? prev.lines.slice(-p) : []),
-						...workLines,
-						...(n > 0 ? next.lines.slice(0, n) : [])
-					];
-					if (tryParse(candidate)) {
-						if (p > 0) {
-							headBorrow.push(...prev.lines.splice(-p));
-						}
-						if (n > 0) {
-							tailBorrow.push(...next.lines.splice(0, n));
-						}
-						workLines = candidate;
-						repaired = true;
-						break outer;
-					}
-				}
-			}
-			if (!repaired) {
+			const repair = findEdgeRepair(workLines, prev, next);
+			if (!repair) {
 				console.warn(`[inject-module-comments] 库区 "${run[0].label}" 等 ${run.length} 段边缘修复失败，保留多行`);
 				return run.map((s) => `// ── [模块] ${s.label} ──\n${s.lines.join('\n')}`);
+			}
+			if (repair.head.length > 0 && prev) {
+				headBorrow.push(...prev.lines.splice(-repair.head.length));
+			}
+			if (repair.tail.length > 0 && next) {
+				tailBorrow.push(...next.lines.splice(0, repair.tail.length));
 			}
 		}
 
@@ -224,7 +253,7 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 				legalComments: 'inline'
 			});
 		} catch (err) {
-			console.warn(`[inject-module-comments] 库区 "${run[0].label}" 单行化失败，保留多行: ${err && err.message}`);
+			console.warn(`[inject-module-comments] 库区 "${run[0].label}" 单行化失败，保留多行: ${errMsg(err)}`);
 			return run.map((s) => `// ── [模块] ${s.label} ──\n${s.lines.join('\n')}`);
 		}
 
@@ -232,7 +261,9 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 		const parts = minified.code.split(SENTINEL_RE);
 		// parts: [前导, '0', code0, '1', code1, ...]
 		if (parts.length < run.length * 2) {
-			console.warn(`[inject-module-comments] 库区 "${run[0].label}" 哨兵丢失（esbuild 未保留 legal comment），保留多行`);
+			console.warn(
+				`[inject-module-comments] 库区 "${run[0].label}" 哨兵丢失（esbuild 未保留 legal comment），保留多行`
+			);
 			return run.map((s) => `// ── [模块] ${s.label} ──\n${s.lines.join('\n')}`);
 		}
 		const blocks = [];
@@ -292,7 +323,7 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 				);
 				libZoneBannered = true;
 			}
-			blocks.push(...runBlocks.get(i));
+			blocks.push(...(runBlocks.get(i) || []));
 		}
 		// 库区后续段已包含在 runBlocks 中，跳过
 	}
@@ -303,12 +334,17 @@ async function injectModuleBoundaryComments(bundlePath, repoRoot) {
 		.replace(/\n?\/\/# sourceMappingURL=.*(\n)?$/, '\n');
 
 	// 语法校验（只解析不执行）
+	// eslint-disable-next-line no-new, no-new-func
 	new Function(output);
 
 	fs.writeFileSync(bundlePath, output);
 	fs.unlinkSync(mapPath);
 	const libCount = sections.filter((s) => s.isLib).length;
-	console.log(`[inject-module-comments] 第三方库 ${libCount} 段已单行化，源码 ${sections.length - libCount} 段保持原样: ${bundlePath}`);
+	console.log(
+		`[inject-module-comments] 第三方库 ${libCount} 段已单行化，源码 ${
+			sections.length - libCount
+		} 段保持原样: ${bundlePath}`
+	);
 }
 
 exports.injectModuleBoundaryComments = injectModuleBoundaryComments;
@@ -327,7 +363,7 @@ function minifyCssToSingleLine(css) {
 			.transformSync(css, { loader: 'css', minifyWhitespace: true, minifyIdentifiers: false, minifySyntax: false })
 			.code.trim();
 	} catch (err) {
-		console.warn('[minify-css] 单行化失败，使用原始样式:', err && err.message);
+		console.warn('[minify-css] 单行化失败，使用原始样式:', errMsg(err));
 		return css;
 	}
 }

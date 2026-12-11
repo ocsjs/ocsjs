@@ -1677,7 +1677,7 @@ const CXAnalyses = {
 					// 超星好像会重绘组件，导致无法绑定属性到元素中，所以这里使用页面全局变量存储
 					const counter = (await $store.getTab('chapter_counter')) || Object.create({});
 					let count = Reflect.get(counter, id);
-					count = count ? count : 1;
+					count = count || 1;
 
 					let res = false;
 					if (count >= BREAKING_RETRY_COUNT) {
