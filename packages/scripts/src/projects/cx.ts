@@ -1194,6 +1194,24 @@ export const CXProject = Project.create({
 	}
 });
 
+/** 学习通填空框按文本判分，将独立的数值分数写为 a/b。 */
+function formatCompletionAnswer(answer: string): string {
+	const text = answer.trim();
+	const delimiters = [
+		['$$', '$$'],
+		['$', '$'],
+		['\\(', '\\)'],
+		['\\[', '\\]']
+	];
+	const wrapper = delimiters.find(([open, close]) => text.startsWith(open) && text.endsWith(close));
+	const formula = wrapper ? text.slice(wrapper[0].length, -wrapper[1].length).trim() : text;
+	const fraction = /^([+-]?)\s*\\[dt]?frac\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}$/.exec(formula);
+	if (!fraction) return answer;
+	const [, sign, numerator, denominator] = fraction;
+	if (sign && /^[+-]/.test(numerator)) return answer;
+	return sign + numerator + '/' + denominator;
+}
+
 function workOrExam(
 	type: 'work' | 'exam' = 'work',
 	{
@@ -1326,13 +1344,14 @@ function workOrExam(
 							await $.sleep(500);
 						}
 					} else if (type === 'completion' && answer.trim()) {
+						const formatted = formatCompletionAnswer(answer);
 						const text = option?.querySelector('textarea');
 						const textareaFrame = option?.querySelector('iframe');
 						if (text) {
-							text.value = answer;
+							text.value = formatted;
 						}
 						if (textareaFrame?.contentDocument) {
-							textareaFrame.contentDocument.body.innerHTML = answer;
+							textareaFrame.contentDocument.body.innerHTML = formatted;
 						}
 						if (option?.parentElement?.parentElement) {
 							/** 如果存在保存按钮则点击 */
@@ -1520,13 +1539,14 @@ function mobilelearn(opts: CommonWorkOptions) {
 						await $.sleep(500);
 					}
 				} else if (type === 'completion' && answer.trim()) {
+					const formatted = formatCompletionAnswer(answer);
 					const text = option?.querySelector('textarea');
 					const textareaFrame = option?.querySelector('iframe');
 					if (text) {
-						text.value = answer;
+						text.value = formatted;
 					}
 					if (textareaFrame?.contentDocument) {
-						textareaFrame.contentDocument.body.innerHTML = answer;
+						textareaFrame.contentDocument.body.innerHTML = formatted;
 					}
 					if (option?.parentElement?.parentElement) {
 						/** 如果存在保存按钮则点击 */
@@ -2857,15 +2877,16 @@ const JobRunner = {
 								option?.click();
 							}
 						} else if (type === 'completion' && answer.trim()) {
+							const formatted = formatCompletionAnswer(answer);
 							const text = option?.parentElement?.querySelector('textarea');
 							const textareaFrame = option?.parentElement?.querySelector('iframe');
 							// 26年下半年新版单行填空题
 							const InpDIV = option?.parentElement?.querySelector('.InpDIV');
 							if (text) {
-								text.value = answer;
+								text.value = formatted;
 							}
 							if (textareaFrame?.contentDocument) {
-								textareaFrame.contentDocument.body.innerHTML = answer;
+								textareaFrame.contentDocument.body.innerHTML = formatted;
 							}
 							if (InpDIV) {
 								InpDIV.innerHTML = answer;
