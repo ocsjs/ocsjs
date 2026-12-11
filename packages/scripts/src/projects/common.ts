@@ -40,26 +40,58 @@ import {
 
 const TAB_WORK_RESULTS_KEY = 'common.work-results.results';
 
+/** 搜题气泡中题目文本的最大长度（超出部分省略） */
+const MESSAGE_QUESTION_MAX_LENGTH = 100;
+/** 搜题气泡中带编号的图片占位符上限（更多图片统一显示为 [图片]） */
+const MESSAGE_IMAGE_PLACEHOLDER_MAX = 5;
+
 /**
- * 搜题气泡文本处理：将题目中的图片 URL 替换为 [图片N] 占位符。
- * 图片题 URL 通常极长（几十到上百字符），直接放进消息气泡会撑破宽度且无可读性；
- * 编号按出现顺序分配，同 URL 复用同一编号（与 createImageSuggestion 的占位符规则保持一致）。
- * 非图片 URL 不替换，纯文字/公式文本透传。
+ * 搜题气泡文本处理：压缩题目、替换图片 URL 并限制长度。
+ *
+ * - 图片 URL 极长，替换为 [图片N] 占位符；同 URL 复用同一编号，超过上限统一用 [图片]
+ * - `<br>` 与连续空白压缩为单空格，避免气泡被多行题干撑高
+ * - 最终限制长度，防止超长题干把消息气泡撑破
+ * - 文本按 HTML 转义后再交给 `innerHTML`，避免题目内容被当作标签解析
  */
 function formatQuestionForMessage(question: string): string {
 	if (!question) return question;
+
 	// 使用局部实例，避免共享正则（带 g 标志）的 lastIndex 状态互相干扰
 	const re = new RegExp(IMAGE_URL_REGEX.source, IMAGE_URL_REGEX.flags);
 	const placeholderMap = new Map<string, string>();
 	let counter = 0;
-	return question.replace(re, (url) => {
+	const withPlaceholders = question.replace(re, (url) => {
 		let p = placeholderMap.get(url);
 		if (!p) {
 			counter++;
-			p = `[图片${counter}]`;
+			p = counter <= MESSAGE_IMAGE_PLACEHOLDER_MAX ? `[图片${counter}]` : '[图片]';
 			placeholderMap.set(url, p);
 		}
 		return p;
+	});
+
+	const normalized = withPlaceholders
+		.replace(/<br\s*\/?>/gi, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	const limited =
+		normalized.length > MESSAGE_QUESTION_MAX_LENGTH
+			? normalized.slice(0, MESSAGE_QUESTION_MAX_LENGTH) + '…'
+			: normalized;
+
+	return limited.replace(/[&<>"']/g, (ch) => {
+		switch (ch) {
+			case '&':
+				return '&amp;';
+			case '<':
+				return '&lt;';
+			case '>':
+				return '&gt;';
+			case '"':
+				return '&quot;';
+			default:
+				return '&#39;';
+		}
 	});
 }
 
