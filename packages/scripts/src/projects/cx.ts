@@ -495,7 +495,8 @@ export const CXProject = Project.create({
 			matches: [
 				['任务列表首页', '/page/active/stuActiveList'],
 				// 随堂练习域名一般为 mobilelearn.chaoxing.com
-				['随堂练习页面', '/page/quiz/stu/answerQuestion2']
+				['随堂练习页面', '/page/quiz/stu/answerQuestion2'],
+				['随堂练习页面', 'page/quiz/stu/answerQuestion']
 			],
 			namespace: 'cx.new.mobilelearn',
 			configs: { notes: workNotes },
