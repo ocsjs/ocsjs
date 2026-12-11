@@ -2701,8 +2701,23 @@ const JobRunner = {
 					.map((t) => {
 						if (!t) return '';
 
-						// 共用选项题优化
 						const commonEl = t.cloneNode(true) as HTMLElement;
+
+						// 录音、音频题目优化：
+						commonEl.querySelectorAll<HTMLIFrameElement>('iframe.ans-insertaudio-module').forEach((el) => {
+							el.textContent += `[audio](${el.src || el.getAttribute('src')})`;
+						});
+
+						// 视频题优化
+						commonEl.querySelectorAll<HTMLIFrameElement>('iframe.attach-iframe').forEach((el) => {
+							const objectId = el.getAttribute('objectid');
+							const filename = el.getAttribute('filename');
+							el.textContent += `[${el.getAttribute('filetype')}](${
+								location.origin
+							}/mooc-ans/ueditorupload/read?objectId=${objectId}&fileOriName=${filename})`;
+						});
+
+						// 共用选项题优化
 						commonEl.querySelectorAll('.drag-blank-fill').forEach((el) => {
 							el.textContent += '_____';
 						});
@@ -2713,7 +2728,7 @@ const JobRunner = {
 
 						return extracted.text;
 					})
-					.join(','),
+					.join('\n'),
 				redundanceWordsText.split('\n')
 			);
 
@@ -2773,10 +2788,11 @@ const JobRunner = {
 						title,
 						...(type === 'line'
 							? [
+									// 创建临时元素替代原有元素进行搜题、防止 textContent 造成格式混乱
 									// /** 连线题第一组 */
-									$qs(root, '.firstUlList'),
+									h('div', { innerText: $qs(root, '.firstUlList')?.innerText }),
 									// /** 连线题第二组 */
-									$qs(root, '.secondUlList')
+									h('div', { innerText: $qs(root, '.secondUlList')?.innerText })
 							  ]
 							: type === 'common_options'
 							? [
