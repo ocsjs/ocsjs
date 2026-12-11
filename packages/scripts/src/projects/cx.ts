@@ -1205,7 +1205,9 @@ function formatCompletionAnswer(answer: string): string {
 	];
 	const wrapper = delimiters.find(([open, close]) => text.startsWith(open) && text.endsWith(close));
 	const formula = wrapper ? text.slice(wrapper[0].length, -wrapper[1].length).trim() : text;
-	const fraction = /^([+-]?)\s*\\[dt]?frac\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}$/.exec(formula);
+	const fraction = /^([+-]?)\s*\\[dt]?frac\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}\s*\{\s*([+-]?\d+(?:\.\d+)?)\s*\}$/.exec(
+		formula
+	);
 	if (!fraction) return answer;
 	const [, sign, numerator, denominator] = fraction;
 	if (sign && /^[+-]/.test(numerator)) return answer;
