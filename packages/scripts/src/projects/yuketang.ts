@@ -1024,7 +1024,7 @@ function createYktAnswerWorker({
 		elements: {
 			// 题干：选择题/主观题为 .problem-body；填空题的题干与空格输入框混排在
 			// .item-body 的第一个 div 中（无 .problem-body），取该容器兜底
-			title: (root) => {
+			titles: (root) => {
 				const pb = $qsa(root as HTMLElement, selectors.question.titleBody);
 				return pb.length ? pb : $qsa(root as HTMLElement, selectors.question.titleBodyFallback).slice(0, 1);
 			},
@@ -1048,7 +1048,7 @@ function createYktAnswerWorker({
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransform(elements.title),
+			titleTransform: (elements) => titleTransform(elements.titles),
 			optionsTransform: (elements, ctx) => {
 				// 顺带解析题型写入上下文
 				ctx.type = parseYktQuestionType(elements.type?.[0]?.textContent ?? '');
@@ -1522,7 +1522,7 @@ function examination(opts: CommonWorkOptions) {
 	const worker = new OCSWorker({
 		root: selectors.exam.question,
 		elements: {
-			title: selectors.exam.title,
+			titles: selectors.exam.title,
 			// 单选题/判断题/多选题选项统一由 selectors.exam.option 覆盖
 			options: selectors.exam.option,
 			textareas: (root) => {
@@ -1541,8 +1541,8 @@ function examination(opts: CommonWorkOptions) {
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
 			titleTransform: (elements, ctx) => {
-				if (elements.title) {
-					return titleTransform(elements.title);
+				if (elements.titles) {
+					return titleTransform(elements.titles);
 				}
 				return '';
 			},

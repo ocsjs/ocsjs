@@ -733,14 +733,14 @@ function workAndExam(
 	const worker = new OCSWorker({
 		root: type === 'exam' ? '[class*=questionBody]' : '.u-questionItem',
 		elements: {
-			title: type === 'exam' ? '[class*=questionInfo]' : '.j-title .j-richTxt',
+			titles: type === 'exam' ? '[class*=questionInfo]' : '.j-title .j-richTxt',
 			options: type === 'exam' ? '[class*=index-module__optionBody]' : '.choices li,.inputArea'
 		},
 		thread: 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements: any, _ctx: any) => titleTransform(elements.title),
+			titleTransform: (elements: any, _ctx: any) => titleTransform(elements.titles),
 			optionsTransform: (elements: any, ctx: any) => {
 				const optResults = ctx.elements.options.map((o: any) => extractTextWithImages(o));
 				return {
@@ -897,14 +897,14 @@ function chapter_v2(
 	const worker = new OCSWorker({
 		root: '[data-testid="lesson-quiz-unit"] article',
 		elements: {
-			title: '.lesson-quiz-question-rich-text',
+			titles: '.lesson-quiz-question-rich-text',
 			options: 'label.cursor-pointer'
 		},
 		thread: 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements: any, _ctx: any) => titleTransform(elements.title),
+			titleTransform: (elements: any, _ctx: any) => titleTransform(elements.titles),
 			optionsTransform: (elements: any, ctx: any) => {
 				const optResults = ctx.elements.options.map((o: any) => extractTextWithImages(o));
 				return {

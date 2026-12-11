@@ -32,13 +32,13 @@ export function domSearch<E extends RawElements>(
  *
  * @example
  *
- * const { title , btn , arr } = domSearch(document.body,{
- *      title: '.title'
+ * const { titles , btn , arr } = domSearch(document.body,{
+ *      titles: '.title'
  *      btn: ()=> '.btn',
  *      arr: ()=> Array.from(document.body.querySelectorAll('.function-arr'))
  * })
  *
- * console.log(title) // 等价于 Array.from(document.body.querySelectorAll('.title'))
+ * console.log(titles) // 等价于 Array.from(document.body.querySelectorAll('.title'))
  * console.log(btn)// 等价于 Array.from(document.body.querySelectorAll('.btn'))
  */
 export function domSearchAll<E extends RawElements>(

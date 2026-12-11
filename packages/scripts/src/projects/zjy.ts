@@ -674,14 +674,14 @@ function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, a
 	const worker = new OCSWorker({
 		root: '.subjectDet',
 		elements: {
-			title: type === 'work' ? 'h2,h3,h4,h5,h6' : '.titleTest span:not(.xvhao)',
+			titles: type === 'work' ? 'h2,h3,h4,h5,h6' : '.titleTest span:not(.xvhao)',
 			options: '.optionList div , .tkInput .el-input, .tkInput .el-textarea'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements, _ctx) => titleTransform(elements.title),
+			titleTransform: (elements, _ctx) => titleTransform(elements.titles),
 			answererWrappers,
 			period
 		}),

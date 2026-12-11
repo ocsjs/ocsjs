@@ -792,7 +792,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 	const worker = new OCSWorker({
 		root: '.q_content',
 		elements: {
-			title:
+			titles:
 				'.divQuestionTitle, ' +
 				// 单行填空题
 				'[name="fillblankTitle"]',
@@ -805,7 +805,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements: any, _ctx: any) => titleTransformWithImages(elements.title),
+			titleTransform: (elements: any, _ctx: any) => titleTransformWithImages(elements.titles),
 			optionsTransform: (elements: any, ctx: any) => {
 				const type = getType(ctx.elements.options) || 'unknown';
 				ctx.type = type;
@@ -967,14 +967,14 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 	const worker = new OCSWorker({
 		root: '.content-item',
 		elements: {
-			title: '.questions-content [class*=title-content]',
+			titles: '.questions-content [class*=title-content]',
 			options: 'label[class*=group-item],.ivu-input-wrapper input'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements: any, _ctx: any) => titleTransform(elements.title),
+			titleTransform: (elements: any, _ctx: any) => titleTransform(elements.titles),
 			optionsTransform: (elements: any, ctx: any) => {
 				ctx.type = getType(ctx.elements.options) || 'unknown';
 				const optResults = ctx.elements.options.map((o: any) => extractTextWithImages(o));

@@ -2793,7 +2793,7 @@ function gxkWorkAndExam(
 			 * .subject_describe > div: 选择题题目
 			 * .smallStem_describe > div:nth-child(2): 阅读理解小题题目
 			 */
-			title: '.subject_describe > div,.smallStem_describe > div:nth-child(2)',
+			titles: '.subject_describe > div,.smallStem_describe > div:nth-child(2)',
 			// 选项元素：data-src→src 懒加载提升与图片过滤移入 work.optionText，不在选择器中改造 DOM
 			options: '.subject_node .nodeLab'
 		},
@@ -2817,7 +2817,7 @@ function gxkWorkAndExam(
 			/** 选项文本提供器：替代 innerText，使图片 URL 进入匹配文本 */
 			optionText: (o: HTMLElement) => optionExtract(o).text,
 			type(ctx) {
-				const type = ctx.elements.title[0].parentElement?.parentElement
+				const type = ctx.elements.titles[0].parentElement?.parentElement
 					?.querySelector('.subject_type')
 					?.textContent?.trim();
 				if (type?.includes('单选题')) {
@@ -2937,7 +2937,7 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 		// .questionBox 有两个同样的，这里选择具有直接子元素questionContent的div元素，保证题目唯一
 		root: 'div:has(> .questionContent)' /** .questionBox */,
 		elements: {
-			title: '.questionContent',
+			titles: '.questionContent',
 			options: '.optionUl label, .questiontextarea, .ShortAnswer-textarea',
 			questionTit: '.questionTit'
 		},
@@ -2945,7 +2945,7 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransform(elements.title),
+			titleTransform: (elements) => titleTransform(elements.titles),
 			answererWrappers,
 			period
 		}),
@@ -3048,14 +3048,14 @@ function smartWork(
 	const worker = new OCSWorker({
 		root: '.questionContent',
 		elements: {
-			title: '.questionName .centent-pre',
+			titles: '.questionName .centent-pre',
 			options: '.radio-view li.clearfix, .checkbox-views label.el-checkbox, .fillAnswer'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransformWithImages(elements.title),
+			titleTransform: (elements) => titleTransformWithImages(elements.titles),
 			optionsTransform: (elements, ctx) => {
 				if (ctx.type === 'completion') return '';
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
@@ -3071,7 +3071,7 @@ function smartWork(
 			/** 选项文本提供器：替代 innerText，使图片 URL 进入匹配文本 */
 			optionText: (o: HTMLElement) => extractTextWithImages(o).text,
 			type(ctx) {
-				const type = ctx.elements.title[0]?.parentElement?.querySelector('.letterSortNum')?.textContent;
+				const type = ctx.elements.titles[0]?.parentElement?.querySelector('.letterSortNum')?.textContent;
 				if (type?.includes('单选题')) {
 					return 'single';
 				} else if (type?.includes('多选题')) {
@@ -3193,14 +3193,14 @@ function smartExam(
 		root: '.question-area-content',
 		elements: {
 			type: 'div.flex.items-center.mb-\\[16px\\]',
-			title: 'div.flex-1 .mb-\\[32px\\] .text-mainText.font-medium',
+			titles: 'div.flex-1 .mb-\\[32px\\] .text-mainText.font-medium',
 			options: 'label.user-select.group,div.real-editor'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransformWithImages(elements.title),
+			titleTransform: (elements) => titleTransformWithImages(elements.titles),
 			optionsTransform: (elements, ctx) => {
 				if (ctx.type === 'completion') return '';
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
@@ -3356,14 +3356,14 @@ function fusioncourseWork(
 		elements: {
 			type: '.quest-type',
 			// .option-name 的 p 标签被浏览器提前闭合为空标签，题干真实内容直接在 .quest-title 内
-			title: '.quest-title',
+			titles: '.quest-title',
 			options: 'label'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransform(elements.title),
+			titleTransform: (elements) => titleTransform(elements.titles),
 			// 选项含 MathJax 公式（innerText 为空），需结构化线性化后参与搜题
 			optionsTransform: (elements) =>
 				(elements.options ?? [])
@@ -3471,14 +3471,14 @@ function hikeWork(
 		root: '.q_main',
 		elements: {
 			type: '.question_score',
-			title: '.question-topic',
+			titles: '.question-topic',
 			options: 'label'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransform(elements.title),
+			titleTransform: (elements) => titleTransform(elements.titles),
 			answererWrappers,
 			period
 		}),
@@ -3598,7 +3598,7 @@ function hikeHomework(
 		elements: {
 			type: '.title-box,.combination-title',
 			// 具体查询到 markdown-latex-container 类元素，防止 question-content 出现 understand-box 等问号图标，导致搜题出现图片题
-			title: '.qeustion-content .markdown-latex-container, .combination-content ',
+			titles: '.qeustion-content .markdown-latex-container, .combination-content ',
 			// 具体查询到 markdown-latex-container 类元素，防止 option-content 出现 lou 等漏题图标，导致搜题出现图片题
 			options: '.option-item .markdown-latex-container, .vditor-content'
 		},
@@ -3606,7 +3606,7 @@ function hikeHomework(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransform(elements.title),
+			titleTransform: (elements) => titleTransform(elements.titles),
 			// 选项含 MathJax 公式（innerText 为空），需结构化线性化后参与搜题
 			optionsTransform: (elements) =>
 				(elements.options ?? [])

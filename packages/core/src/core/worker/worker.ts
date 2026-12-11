@@ -2,8 +2,10 @@ import { $, $message, CommonEventEmitter, $qs, $qsa } from 'easy-us';
 import { domSearchAll } from '../utils/dom';
 import {
 	CustomWorkOptions,
+	PrecomputedElements,
 	RawElements,
 	ResolverResult,
+	SearchedElements,
 	SimplifyWorkResult,
 	WorkContext,
 	WorkerEvents,
@@ -52,7 +54,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 	 * 持续消失超过 lostTimeoutMs 才判定丢失，防止框架重渲染/正常切题时
 	 * 元素瞬时脱离文档导致的误判。
 	 */
-	private startRootObserver() {
+	private startRootObserver(roots: HTMLElement[]) {
 		const cfg = this.opts.rootObserver;
 		if (!cfg?.enabled || this.rootObserverTimer !== undefined) {
 			return;
@@ -65,7 +67,9 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 				return;
 			}
 			const alive =
-				typeof this.opts.root === 'string' ? !!$qs(this.opts.root) : this.opts.root.some((el) => el.isConnected);
+				typeof this.opts.root === 'string' && !Array.isArray(this.opts.elements)
+					? !!$qs(this.opts.root)
+					: roots.some((el) => el.isConnected);
 			if (alive) {
 				this.rootLostSince = undefined;
 				return;
@@ -104,9 +108,6 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 			this.stopRootObserver();
 		});
 
-		// 启动元素观察器：root 消失时自动关闭（幂等，重复 doWork 不会重复创建）
-		this.startRootObserver();
-
 		this.on('stop', () => {
 			this.isStop = true;
 		});
@@ -115,9 +116,22 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 			this.isStop = false;
 		});
 
-		/** 寻找题目父节点 */
-		const questionRoots: HTMLElement[] | null =
-			typeof this.opts.root === 'string' ? $qsa(this.opts.root) : this.opts.root;
+		/**
+		 * 两种模式：
+		 * - 预计算元素集模式（elements 为数组）：题目根元素与全部所需元素由调用方提前搜集，直接消费。
+		 * - 常规模式：从 root（选择器或元素数组）确定题目父节点，再按 elements 定义搜索。
+		 */
+		const precomputed = Array.isArray(this.opts.elements)
+			? (this.opts.elements as PrecomputedElements<E>[])
+			: undefined;
+		const questionRoots: HTMLElement[] = precomputed
+			? precomputed.map((item) => item.root)
+			: typeof this.opts.root === 'string'
+			? $qsa(this.opts.root)
+			: this.opts.root ?? [];
+
+		// 启动元素观察器：root 消失时自动关闭（幂等，重复 doWork 不会重复创建）
+		this.startRootObserver(questionRoots);
 
 		this.totalQuestionCount += questionRoots.length;
 
@@ -134,22 +148,29 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 			throw new Error('未找到任何题目，答题结束。');
 		}
 
-		/** 搜索元素 */
-		for (const questionRoot of questionRoots) {
+		/** 搜索元素（预计算模式下直接消费调用方提供的完整元素集） */
+		for (let index = 0; index < questionRoots.length; index++) {
+			const questionRoot = questionRoots[index];
 			// 初始化上下文
 			const ctx: WorkContext<E> = {
 				searchInfos: [],
 				root: questionRoot,
-				elements: domSearchAll<E>(this.opts.elements, questionRoot),
+				elements: precomputed
+					? (precomputed[index] as SearchedElements<E, HTMLElement[]>)
+					: domSearchAll<E>(this.opts.elements as E, questionRoot),
 				type: undefined,
 				answerSeparators: this.opts.answerSeparators
 			};
 
-			/** 执行元素搜索钩子 */
+			/** 执行元素搜索钩子（预计算模式仍可借此最后调整元素集） */
 			await this.opts.onElementSearched?.(ctx.elements, questionRoot);
 			/** 排除掉 null 的元素 */
-			ctx.elements.title = ctx.elements.title?.filter(Boolean) as HTMLElement[];
-			ctx.elements.options = ctx.elements.options?.filter(Boolean) as HTMLElement[];
+			if (Array.isArray(ctx.elements.titles)) {
+				ctx.elements.titles = ctx.elements.titles.filter(Boolean) as HTMLElement[];
+			}
+			if (Array.isArray(ctx.elements.options)) {
+				ctx.elements.options = ctx.elements.options.filter(Boolean) as HTMLElement[];
+			}
 
 			/** 获取题目类型 */
 			if (typeof this.opts.work === 'object') {
@@ -213,7 +234,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 					console.groupEnd();
 					console.group(
 						'开始搜题: ',
-						ctx.elements.title
+						ctx.elements.titles
 							?.map((t) => t?.innerText)
 							.filter(Boolean)
 							.join(', ')
@@ -332,7 +353,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 				if (options?.enable_debug) {
 					console.log(
 						'答题完成: ',
-						result.ctx?.elements.title
+						result.ctx?.elements.titles
 							?.map((t) => t?.innerText)
 							.join(', ')
 							.slice(0, 20),

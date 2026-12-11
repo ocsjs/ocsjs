@@ -498,8 +498,8 @@ export function simplifyWorkResult(
 	index = 0
 ): SimplifyWorkResult {
 	const question =
-		titleTransform?.(wr.ctx?.elements.title || [], index) ||
-		wr.ctx?.elements.title
+		titleTransform?.(wr.ctx?.elements.titles || [], index) ||
+		wr.ctx?.elements.titles
 			?.map((e) => e?.innerText.trim())
 			.filter(Boolean)
 			.join('<br>') ||
