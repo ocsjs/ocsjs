@@ -300,7 +300,11 @@ export const ZJYProject = Project.create({
 						let msg = '开始学习：' + courseType + '-' + courseInfo.name;
 						$message.success(msg);
 						$console.info(msg);
-						if (['ppt', 'doc', 'pptx', 'docx', 'pdf', 'txt', 'ppt文档', 'xls', 'xlsx'].some((i) => courseType === i)) {
+						if (
+							['ppt', 'doc', 'pptx', 'docx', 'pdf', 'txt', 'ppt文档', 'xls', 'xlsx', 'office'].some(
+								(i) => courseType === i
+							)
+						) {
 							await watchFile(this.cfg.pptReadPeriod);
 						} else if (
 							['video', 'audio', 'mp4', 'mp3', 'flv', 'wav', '视频', '知识点讲解'].some((i) => courseType === i)
