@@ -68,7 +68,7 @@ export async function defaultAnswerWrapperHandler(
 	const searchInfos: SearchInformation[] = [];
 	const temp: AnswererWrapper[] = JSON.parse(JSON.stringify(answererWrappers));
 	if (temp.length === 0) {
-		throw new Error('题库配置不能为空，请配置后重新开始自动答题。');
+		throw new Error('未填写 DeepSeek API Key，请在 通用-全局设置 中填写后重新开始自动答题。');
 	}
 
 	// 上下文环境字段默认值：防止题库配置中 ${title} / ${options} / ${type} /

@@ -391,7 +391,7 @@ export const IcveMoocProject = Project.create({
 			configs: {
 				notes: {
 					defaultValue: $ui.notes([
-						'自动答题前请在 “通用-全局设置” 中设置题库配置。',
+						'自动答题前请在 “通用-全局设置” 中填写 DeepSeek API Key。',
 						'可以搭配 “通用-在线搜题” 一起使用。',
 						'请手动进入作业考试页面才能使用自动答题。'
 					]).outerHTML
@@ -683,7 +683,7 @@ export const IcveMoocProject = Project.create({
 			configs: {
 				notes: {
 					defaultValue: $ui.notes([
-						'自动答题前请在 “通用-全局设置” 中设置题库配置。',
+						'自动答题前请在 “通用-全局设置” 中填写 DeepSeek API Key。',
 						'可以搭配 “通用-在线搜题” 一起使用。',
 						'请手动进入作业考试页面才能使用自动答题。',
 						'自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡主！'

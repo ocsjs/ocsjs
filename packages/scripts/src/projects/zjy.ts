@@ -346,7 +346,7 @@ export const ZJYProject = Project.create({
 			configs: {
 				notes: {
 					defaultValue: $ui.notes([
-						'自动答题前请在 “通用-全局设置” 中设置题库配置。',
+						'自动答题前请在 “通用-全局设置” 中填写 DeepSeek API Key。',
 						'可以搭配 “通用-在线搜题” 一起使用。',
 						'请手动进入作业考试页面才能使用自动答题。'
 					]).outerHTML

@@ -586,7 +586,7 @@ export const ICourseProject = Project.create({
 			configs: {
 				notes: {
 					defaultValue: $ui.notes([
-						'自动答题前请在 “通用-全局设置” 中设置题库配置。',
+						'自动答题前请在 “通用-全局设置” 中填写 DeepSeek API Key。',
 						'⚠️禁止同时开多个作业/考试页面。',
 						[
 							'⚠️由于MOOC限制、答题速度和搜题速度将默认调慢',

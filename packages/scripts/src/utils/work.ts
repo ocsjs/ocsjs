@@ -8,7 +8,7 @@ import {
 	WorkContext,
 	$
 } from '@ocsjs/core';
-import { $ui, $message, MessageElement, Script, h, CommonEventEmitter, cors, $elements } from 'easy-us';
+import { $ui, $message, MessageElement, Script, h, CommonEventEmitter, cors } from 'easy-us';
 import { CommonEvents, CommonProject } from '../projects/common';
 import { $console, BackgroundProject } from '../projects/background';
 import { CommonWorkOptions } from '.';
@@ -178,7 +178,7 @@ export function commonWork(options: {
 
 	/** 渲染面板内容（render 事件与 start() 共用，保证两处内容一致） */
 	const renderPanelBody = () => {
-		const gotoSettingsBtn = $ui.button('👉 前往设置题库配置', {
+		const gotoSettingsBtn = $ui.button('👉 前往填写 DeepSeek API Key', {
 			className: 'base-style-button',
 			style: { flex: '1', padding: '4px' }
 		});
@@ -637,14 +637,11 @@ export const answerWrapperEmptyWarning = cors.defineTopFunction((duration: numbe
 	setting.onclick = () => {
 		BackgroundProject.scripts.render.methods.normal();
 		BackgroundProject.scripts.render.methods.pin(CommonProject.scripts.settings);
-		setTimeout(() => {
-			$elements.root?.querySelector<HTMLElement>('[value="点击配置"]')?.click();
-		}, 500);
 	};
 
 	answererWrapperUnsetMessage?.remove();
 	answererWrapperUnsetMessage = $message.warn({
-		content: h('span', {}, ['你还没设置题库，无法自动答题，请切换到 ', setting, ' 页面进行配置。']),
+		content: h('span', {}, ['你还没填写 DeepSeek API Key，无法自动答题，请切换到 ', setting, ' 页面填写。']),
 		duration: duration
 	});
 });
@@ -703,11 +700,11 @@ export function createCommonAnswerer(options: {
 				(titleImages?.length ?? 0) + (optResult.images?.length ?? 0) > 0 ||
 				QUESTION_IMAGE_REGEX.test(title) ||
 				QUESTION_IMAGE_REGEX.test(optResult.text);
-			// 题目含图片但未开启图片题优化：此前为静默降级（原始 URL 发出后大概率搜不到），显式提示用户开启
+			// DeepSeek 只能处理文字：题目含图片时提示可能答错
 			if (questionHasImages && !CommonProject.scripts.settings.cfg.imageOptimize && !imageOptimizeOffWarned) {
 				imageOptimizeOffWarned = true;
 				$message.warn({
-					content: '检测到题目包含图片，但未开启「图片题优化」（通用-全局设置-高级设置中开启），图片题将无法搜题。',
+					content: '检测到题目包含图片，DeepSeek 无法识别图片内容，含图片的题目可能答错，请注意检查。',
 					duration: 10
 				});
 			}

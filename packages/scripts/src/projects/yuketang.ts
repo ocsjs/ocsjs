@@ -136,13 +136,13 @@ export const YKTProject = Project.create({
 					defaultValue: $ui.notes([
 						'请点击任意小节，脚本会自动运行，并自动下一节。',
 						'课件/PPT 等任务请手动进入触发自动阅读',
-						['遇到作业任务点时可自动搜题作答', '（需在 通用-全局设置 中配置题库）。']
+						['遇到作业任务点时可自动搜题作答', '（需在 通用-全局设置 中填写 DeepSeek API Key）。']
 					]).outerHTML
 				},
 				restudy: restudy,
 				problemWork: {
 					label: '作业答题',
-					attrs: { type: 'checkbox', title: '遇到作业任务点时自动搜题作答并按设置提交（需配置题库）' },
+					attrs: { type: 'checkbox', title: '遇到作业任务点时自动搜题作答并按设置提交（需填写 DeepSeek API Key）' },
 					defaultValue: true
 				},
 				selfTestWork: {
