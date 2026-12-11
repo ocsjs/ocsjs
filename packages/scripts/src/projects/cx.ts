@@ -8,10 +8,10 @@ import {
 	DefaultWork,
 	splitAnswer,
 	domSearch,
-	domSearchAll,
 	SearchInformation,
 	getOrderByChar,
-	WorkContext
+	WorkContext,
+	PrecomputedElements
 } from '@ocsjs/core';
 import { crackFont, collectChars, decryptElements, extractFontFromStyle, loadRefTable } from '../utils/font-decrypt';
 import { $modal, h, $store, MessageElement, Project, Script, $qs, $gm, $qsa, $ui, cors, $message } from 'easy-us';
@@ -1217,9 +1217,7 @@ function workOrExam(
 	}
 
 	// 处理作业和考试题目的方法
-	const workOrExamQuestionTitleTransform = (
-		titles: (HTMLElement | undefined)[]
-	): { text: string; images: string[] } => {
+	const workOrExamQuestionTitleTransform = (titles: (HTMLElement | null)[]): { text: string; images: string[] } => {
 		// 是否为多个小题的题目
 		const is_multiple_question = titles.length > 1;
 		const images: string[] = [];
@@ -1255,15 +1253,14 @@ function workOrExam(
 		return { text, images };
 	};
 	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-	const workOrExamQuestionTitleText = (titles: (HTMLElement | undefined)[]) =>
-		workOrExamQuestionTitleTransform(titles).text;
+	const workOrExamQuestionTitleText = (titles: (HTMLElement | null)[]) => workOrExamQuestionTitleTransform(titles).text;
 
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
 		root: '.questionLi',
 		elements: {
-			title: (root) =>
+			titles: (root) =>
 				$qsa(
 					root,
 					// 非预览模式的样式跟正常的不一样
@@ -1290,8 +1287,8 @@ function workOrExam(
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
 			titleTransform: (elements, ctx) => {
-				if (elements.title) {
-					return workOrExamQuestionTitleTransform(elements.title);
+				if (elements.titles) {
+					return workOrExamQuestionTitleTransform(elements.titles);
 				}
 				return '';
 			},
@@ -1468,7 +1465,7 @@ function mobilelearn(opts: CommonWorkOptions) {
 	}
 
 	const redundanceWords = opts.redundanceWordsText.split('\n').filter(Boolean);
-	const titleTransform = (titles: (HTMLElement | undefined)[]) =>
+	const titleTransform = (titles: (HTMLElement | null)[]) =>
 		titles
 			.filter((t) => t?.innerText)
 			.map((t) =>
@@ -1483,7 +1480,7 @@ function mobilelearn(opts: CommonWorkOptions) {
 	const worker = new OCSWorker({
 		root: '.question-item',
 		elements: {
-			title: '.question-name .html-content-box',
+			titles: '.question-name .html-content-box',
 			options: '.option-result'
 		},
 		thread: opts.thread ?? 1,
@@ -1491,8 +1488,8 @@ function mobilelearn(opts: CommonWorkOptions) {
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
 			titleTransform: (elements, ctx) => {
-				if (elements.title) {
-					return titleTransform(elements.title);
+				if (elements.titles) {
+					return titleTransform(elements.titles);
 				}
 				return '';
 			},
@@ -2662,8 +2659,6 @@ const JobRunner = {
 		// 章节测试未使用 commonWork，这里手动触发状态更新
 		CommonEvents.emitWorkerStateChange('start');
 
-		const { TiMu } = domSearchAll({ TiMu: '.TiMu' }, frameWindow!.document);
-
 		// 最大化面板
 		CORSUtils.panelNormal();
 		CommonProject.scripts.workResults.methods.init();
@@ -2671,7 +2666,7 @@ const JobRunner = {
 		CORSUtils.pinWorkPanel();
 
 		const chapterTestTaskQuestionTitleTransform = (
-			titles: (HTMLElement | undefined)[]
+			titles: (HTMLElement | null)[]
 		): { text: string; images: string[] } => {
 			const images: string[] = [];
 			const removed = removeRedundantWords(
@@ -2707,22 +2702,34 @@ const JobRunner = {
 			return { text, images };
 		};
 		/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-		const chapterTestTaskQuestionTitleText = (titles: (HTMLElement | undefined)[]) =>
+		const chapterTestTaskQuestionTitleText = (titles: (HTMLElement | null)[]) =>
 			chapterTestTaskQuestionTitleTransform(titles).text;
 
-		/** 新建答题器 */
-		const worker = new OCSWorker({
-			root: TiMu,
-			elements: {
-				title: [
-					(root) => $qs(root, '.Zy_TItle .clearfix'),
-					// /** 连线题第一组 */
-					(root) => $qs(root, '.firstUlList'),
-					// /** 连线题第二组 */
-					(root) => $qs(root, '.secondUlList'),
-					// 共用选项题：
-					(root) => $qs(root, '.commonTm ul.mark_letter')
-				],
+		const elements: PrecomputedElements<any>[] = [];
+
+		$qsa(frameWindow!.document, '.TiMu').forEach((root) => {
+			const title = $qs(root, '.Zy_TItle .clearfix');
+			const type =
+				getQuestionType(parseInt($qs<HTMLInputElement>(root, 'input[id^="answertype"]')?.value || '0')) || 'unknown';
+
+			// elements 改版真正受益，可动态添加额外题目，无需写死题目数组。
+			// 阅读理解模式下追加多个 题目 + 小题
+			if (type === 'reader') {
+				$qsa(root, '.readCompreHensionItem').forEach((item) => {
+					// 小题选项
+					const options = $qsa(item, ['ul li .after', 'ul .InpDIV', 'ul li label:not(.before)'].join(', '));
+					// 小题类型，直接复用单选填空等
+					const typeInputs = $qsa(item, 'input[name="readCompreHension-childType"]');
+					elements.push({
+						// 小题根元素，替代 WorkOptions.root
+						root,
+						// 小题题目
+						titles: [title, $qs(item, 'div')],
+						options,
+						type: typeInputs
+					});
+				});
+			} else {
 				/**
 				 * 兼容各种选项
 				 *
@@ -2730,18 +2737,45 @@ const JobRunner = {
 				 * ul li label:not(.after) 判断题
 				 * ul li textarea 填空题
 				 */
-				options: 'ul li .after,ul li textarea,ul textarea,ul li label:not(.before)',
-				type: 'input[id^="answertype"]',
-				lineSelectBox: '.thirdUlList .dept_select',
-				commonOptionsSelectBoxs: '.commonTm .B-answerCon'
-			},
+				const options = $qsa(root, ['ul li .after', 'ul .InpDIV', 'ul li label:not(.before)'].join(', '));
+				const typeInputs = $qsa<HTMLInputElement>(root, 'input[id^="answertype"]');
+
+				elements.push({
+					root, // 该题根元素，替代 WorkOptions.root
+					titles: [
+						title,
+						...(type === 'line'
+							? [
+									// /** 连线题第一组 */
+									$qs(root, '.firstUlList'),
+									// /** 连线题第二组 */
+									$qs(root, '.secondUlList')
+							  ]
+							: type === 'common_options'
+							? [
+									// 共用选项题额外选项：
+									$qs(root, '.commonTm ul.mark_letter')
+							  ]
+							: [])
+					],
+					options,
+					type: typeInputs
+				});
+			}
+		});
+
+		console.log('elements', elements);
+
+		/** 新建答题器 */
+		const worker = new OCSWorker({
+			elements: elements,
 			thread: thread ?? 1,
 			answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 			/** 默认搜题方法构造器 */
 			answerer: createCommonAnswerer({
-				titleTransform: (elements, ctx) => chapterTestTaskQuestionTitleTransform(elements.title),
+				titleTransform: (elements, ctx) => chapterTestTaskQuestionTitleTransform(elements.titles),
 				optionsTransform: (elements, ctx) => {
-					const typeInput = elements.type?.[0] as HTMLInputElement;
+					const typeInput = elements.type[0] as HTMLInputElement;
 					const type = (typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined) || 'unknown';
 					ctx.type = type as any;
 					if (type === 'completion') return '';
@@ -2766,7 +2800,9 @@ const JobRunner = {
 							const checked =
 								option?.parentElement?.querySelector('label input')?.getAttribute('checked') === 'checked' ||
 								// 适配2023/9月最新版本
-								option?.parentElement?.getAttribute('aria-checked') === 'true';
+								option?.parentElement?.getAttribute('aria-checked') === 'true' ||
+								// 适配2023/9月最新版本（阅读理解里）
+								!!option?.parentElement?.querySelector('.check_answer');
 							if (checked) {
 								// 跳过
 							} else {
@@ -2775,11 +2811,16 @@ const JobRunner = {
 						} else if (type === 'completion' && answer.trim()) {
 							const text = option?.parentElement?.querySelector('textarea');
 							const textareaFrame = option?.parentElement?.querySelector('iframe');
+							// 26年下半年新版单行填空题
+							const InpDIV = option?.parentElement?.querySelector('.InpDIV');
 							if (text) {
 								text.value = answer;
 							}
 							if (textareaFrame?.contentDocument) {
 								textareaFrame.contentDocument.body.innerHTML = answer;
+							}
+							if (InpDIV) {
+								InpDIV.innerHTML = answer;
 							}
 							if (option?.parentElement?.parentElement) {
 								/** 如果存在保存按钮则点击 */
@@ -2792,6 +2833,9 @@ const JobRunner = {
 				}
 				// 连线题自定义处理
 				else if (type && type === 'line') {
+					// 连线题选择框
+					const lineSelectBox = $qsa(ctx.root!, '.thirdUlList .dept_select');
+
 					const select = (el: HTMLElement, opt_val: string) => {
 						const selected = el.querySelector(`option[selected]`);
 						const opt = el.querySelector(`option[value="${opt_val}"]`);
@@ -2804,10 +2848,10 @@ const JobRunner = {
 					for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
 						for (const ans of answers) {
 							const splited_ans = splitAnswer(ans);
-							if (splited_ans.length !== 0 && elements.lineSelectBox.length === splited_ans.length) {
+							if (splited_ans.length !== 0 && lineSelectBox.length === splited_ans.length) {
 								//  选择答案
-								for (let index = 0; index < elements.lineSelectBox.length; index++) {
-									const box = elements.lineSelectBox[index];
+								for (let index = 0; index < lineSelectBox.length; index++) {
+									const box = lineSelectBox[index];
 									if (splited_ans[index]) {
 										select(box, splited_ans[index]);
 										const text = box.parentElement?.querySelector('.chosen-single span');
@@ -2824,14 +2868,15 @@ const JobRunner = {
 				}
 				// 共用选项题目
 				else if (type && type === 'common_options') {
+					// 共用选项题小题选择区域
+					const commonOptionsSelectBoxs = $qsa(elements.root!, '.commonTm .B-answerCon');
 					for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
 						for (const ans of answers) {
 							const splited_ans = splitAnswer(ans);
-							console.log(splited_ans, elements.commonOptionsSelectBoxs);
-							if (splited_ans.length !== 0 && elements.commonOptionsSelectBoxs.length === splited_ans.length) {
+							if (splited_ans.length !== 0 && commonOptionsSelectBoxs.length === splited_ans.length) {
 								//  选择答案
-								for (let index = 0; index < elements.commonOptionsSelectBoxs.length; index++) {
-									const box = elements.commonOptionsSelectBoxs[index];
+								for (let index = 0; index < commonOptionsSelectBoxs.length; index++) {
+									const box = commonOptionsSelectBoxs[index];
 									if (splited_ans[index]) {
 										// label列表全是ABCD的选择格子
 										const label = Array.from(box.querySelectorAll<HTMLElement>('label .num_option')).at(
@@ -2912,13 +2957,15 @@ const JobRunner = {
 					}
 				}
 			},
-			async onElementSearched(elements) {
+			onElementSearched(elements) {
 				const typeInput = elements.type[0] as HTMLInputElement;
 				const type = typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined;
 
 				/** 判断题转换成文字，以便于答题程序判断 */
 				if (type === 'judgement') {
+					elements.options = elements.options || [];
 					elements.options.forEach((option) => {
+						if (!option) return;
 						const opt = option?.textContent?.trim() || '';
 						if (opt.includes('对') || opt.includes('错')) {
 							// 2023/8/5日后超星已修复判断题，将图片修改成文字，如果已经有对错的文本，则不需要再转换
@@ -2945,48 +2992,53 @@ const JobRunner = {
 			}
 		});
 
-		const results = await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
-		// 章节测试未使用 commonWork，这里手动触发状态更新
-		CommonEvents.emitWorkerStateChange('done');
+		try {
+			const results = await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
+			// 章节测试未使用 commonWork，这里手动触发状态更新
+			CommonEvents.emitWorkerStateChange('done');
 
-		const msg = `答题完成，将等待 ${stopSecondWhenFinish} 秒后进行保存或提交。`;
-		$console.info(msg);
-		$message.info({ content: msg, duration: stopSecondWhenFinish });
-		await $.sleep(stopSecondWhenFinish * 1000);
+			const msg = `答题完成，将等待 ${stopSecondWhenFinish} 秒后进行保存或提交。`;
+			$console.info(msg);
+			$message.info({ content: msg, duration: stopSecondWhenFinish });
+			await $.sleep(stopSecondWhenFinish * 1000);
 
-		// 处理提交
-		await worker.uploadHandler({
-			type: upload,
-			results,
-			async callback(finishedRate, uploadable) {
-				const msg = `完成率 ${finishedRate.toFixed(2)}% :  ${uploadable ? '3秒后将自动提交' : '3秒后将自动保存'} `;
-				$console.info(msg);
-				$message.success({ content: msg, duration: 3 });
-
-				await $.sleep(3000);
-
-				if (uploadable) {
-					// @ts-ignore 提交
-					frameWindow.btnBlueSubmit();
+			// 处理提交
+			await worker.uploadHandler({
+				type: upload,
+				results,
+				async callback(finishedRate, uploadable) {
+					const msg = `完成率 ${finishedRate.toFixed(2)}% :  ${uploadable ? '3秒后将自动提交' : '3秒后将自动保存'} `;
+					$console.info(msg);
+					$message.success({ content: msg, duration: 3 });
 
 					await $.sleep(3000);
-					/** 确定按钮 */
-					// @ts-ignore 确定
-					frameWindow.submitCheckTimes();
-					// @ts-ignore 2024/4 更新后上方函数无法关闭弹窗，需要手动关闭确定弹窗
-					top.$('#workpop').hide();
-				} else {
-					// @ts-ignore 禁止弹窗
-					frameWindow.alert = () => {};
-					// @ts-ignore 暂时保存
-					frameWindow.noSubmit();
-				}
-			}
-		});
 
-		// 还原尺寸状态
-		if (visual_state === 'minimize' && BackgroundProject.scripts.render.cfg.visual !== 'minimize') {
-			CORSUtils.panelMinimize();
+					if (uploadable) {
+						// @ts-ignore 提交
+						frameWindow.btnBlueSubmit();
+
+						await $.sleep(3000);
+						/** 确定按钮 */
+						// @ts-ignore 确定
+						frameWindow.submitCheckTimes();
+						// @ts-ignore 2024/4 更新后上方函数无法关闭弹窗，需要手动关闭确定弹窗
+						top.$('#workpop').hide();
+					} else {
+						// @ts-ignore 禁止弹窗
+						frameWindow.alert = () => {};
+						// @ts-ignore 暂时保存
+						frameWindow.noSubmit();
+					}
+				}
+			});
+
+			// 还原尺寸状态
+			if (visual_state === 'minimize' && BackgroundProject.scripts.render.cfg.visual !== 'minimize') {
+				CORSUtils.panelMinimize();
+			}
+		} catch (e) {
+			console.error(e);
+			$msgwc.error({ content: String(e), duration: 0 });
 		}
 
 		worker.emit('done');
