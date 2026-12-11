@@ -2760,6 +2760,11 @@ const JobRunner = {
 									// 共用选项题额外选项：
 									$qs(root, '.commonTm ul.mark_letter')
 							  ]
+							: type === 'sort'
+							? [
+									// 排序题额外选项：
+									$qs(root, '.sortQuesOption')
+							  ]
 							: [])
 					],
 					options,
@@ -3109,7 +3114,17 @@ const JobRunner = {
  */
 function getQuestionType(
 	val: number
-): 'single' | 'multiple' | 'judgement' | 'completion' | 'line' | 'fill' | 'reader' | 'common_options' | undefined {
+):
+	| 'single'
+	| 'multiple'
+	| 'judgement'
+	| 'completion'
+	| 'line'
+	| 'fill'
+	| 'reader'
+	| 'common_options'
+	| 'sort'
+	| undefined {
 	return val === 0
 		? 'single'
 		: val === 1
@@ -3122,6 +3137,8 @@ function getQuestionType(
 		? 'line'
 		: val === 14
 		? 'fill'
+		: val === 13
+		? 'sort'
 		: val === 15
 		? 'reader'
 		: val === 20
