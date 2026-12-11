@@ -242,10 +242,13 @@ export const CXProject = Project.create({
 					options: [
 						['random', '随机答题'],
 						['ignore', '忽略'],
-						['normal', '正常答题']
+						['normal', '自动答题（实验性）']
 					],
 					attrs: {
-						title: '正常答题优先使用全局题库，未匹配或题型不支持时尝试随机答题。'
+						title: [
+							'- 随机答题：默认，大部分用户不需要理会视频题目，正常播放视频完成后会自动跳转',
+							'- 自动答题：（实验性）通过全局题库匹配视频内弹题，未匹配或题型不支持时尝试随机答题。当前此功能可能不稳定，如遇到弹题卡住或视频无法继续播放，请切换为随机答题或忽略并手动作答'
+						].join('\n')
 					},
 					defaultValue: 'random' as VideoQuizStrategy
 				},
