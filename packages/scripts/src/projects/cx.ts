@@ -1344,6 +1344,8 @@ function workOrExam(
 			}
 			// 连线题自定义处理
 			else if (type && type === 'line') {
+				// 第二组（右侧列表）图片顺序对应字母 A、B、C...
+				const secondGroupImages = $qsa<HTMLImageElement>(ctx.root, '.line_wid_half.fr img').map((img) => img.src);
 				for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
 					let ans = answers;
 					if (ans.length === 1) {
@@ -1354,16 +1356,18 @@ function workOrExam(
 						elements.lineAnswerInput &&
 						ans.filter(Boolean).length === elements.lineSelectBox.length
 					) {
-						//  选择答案
-						for (let index = 0; index < elements.lineSelectBox.length; index++) {
-							const box = elements.lineSelectBox[index];
-							if (ans[index]) {
-								$qs(box, `li[data=${ans[index]}] a`)?.click();
+						// 先将答案映射为第二组选项字母（支持图片占位符），全部可解析才执行选择
+						const resolved = ans.map((item) => resolveCxLineAnswer(elements.titles, secondGroupImages, item));
+						if (resolved.every((item): item is string => !!item)) {
+							//  选择答案
+							for (let index = 0; index < elements.lineSelectBox.length; index++) {
+								const box = elements.lineSelectBox[index];
+								$qs(box, `li[data=${resolved[index]}] a`)?.click();
 								await $.sleep(200);
 							}
-						}
 
-						return { finish: true };
+							return { finish: true };
+						}
 					}
 				}
 
@@ -2836,6 +2840,10 @@ const JobRunner = {
 					// 连线题选择框
 					const lineSelectBox = $qsa(ctx.root!, '.thirdUlList .dept_select');
 
+					// 第二组图片按文档顺序对应字母 A、B、C...
+					// （图片连线题答案为 `1-[图片N]`，N 为搜题时发送的图片编号）
+					const secondGroupImages = $qsa<HTMLImageElement>(ctx.root!, '.secondUlList img').map((img) => img.src);
+
 					const select = (el: HTMLElement, opt_val: string) => {
 						const selected = el.querySelector(`option[selected]`);
 						const opt = el.querySelector(`option[value="${opt_val}"]`);
@@ -2849,17 +2857,21 @@ const JobRunner = {
 						for (const ans of answers) {
 							const splited_ans = splitAnswer(ans);
 							if (splited_ans.length !== 0 && lineSelectBox.length === splited_ans.length) {
-								//  选择答案
-								for (let index = 0; index < lineSelectBox.length; index++) {
-									const box = lineSelectBox[index];
-									if (splited_ans[index]) {
-										select(box, splited_ans[index]);
+								// 先将答案映射为第二组选项字母（支持图片占位符），全部可解析才执行选择
+								const resolved = splited_ans.map((item) =>
+									resolveCxLineAnswer(elements.titles, secondGroupImages, item)
+								);
+								if (resolved.every((item): item is string => !!item)) {
+									//  选择答案
+									for (let index = 0; index < lineSelectBox.length; index++) {
+										const box = lineSelectBox[index];
+										select(box, resolved[index]);
 										const text = box.parentElement?.querySelector('.chosen-single span');
-										if (text) text.textContent = splited_ans[index];
+										if (text) text.textContent = resolved[index];
 										await $.sleep(200);
 									}
+									return { finish: true };
 								}
-								return { finish: true };
 							}
 						}
 					}
@@ -3115,6 +3127,43 @@ function getQuestionType(
 		: val === 20
 		? 'common_options'
 		: undefined;
+}
+
+/**
+ * 连线题图片答案解析：将单个连线答案项转换为第二组选项字母（A、B、...）。
+ *
+ * 图片连线题中 AI/题库答案为 `1-[图片2]` 形式，[图片N] 是搜题 env 的图片编号，
+ * 其顺序与 titleTransform 按 titles 元素顺序收集的图片一致。
+ * 该编号对应的图片若在第二组（右侧列表）中，其位置即字母序号。
+ * 纯字母答案（`B`、`1-B`）去除行号前缀后直接返回字母。
+ *
+ * @param titleElements     该题的 titles 元素数组（与 titleTransform 输入一致）
+ * @param secondGroupImages 第二组图片按文档顺序的 URL 列表（对应字母 A、B、...）
+ * @param raw               splitAnswer 拆分后的单项答案
+ * @returns 选项字母；无法解析时返回 undefined
+ */
+export function resolveCxLineAnswer(
+	titleElements: (HTMLElement | null)[] | undefined,
+	secondGroupImages: string[],
+	raw: string
+): string | undefined {
+	// 去除行号前缀（`1-`、`1、`、`1.`、`1 -`）
+	const body = raw.replace(/^\s*\d+\s*[-—–、.:：]?\s*/, '').trim();
+	if (!body) return undefined;
+
+	const imgMatch = body.match(/\[图片(\d+)\]/);
+	if (imgMatch) {
+		// 与 titleTransform 收集顺序一致：按 titles 元素顺序遍历图片
+		const orderedImages = (titleElements ?? [])
+			.filter((t): t is HTMLElement => !!t)
+			.flatMap((t) => Array.from(t.querySelectorAll('img')).map((img) => img.src));
+		const url = orderedImages[parseInt(imgMatch[1], 10) - 1];
+		const letterIndex = url ? secondGroupImages.indexOf(url) : -1;
+		return letterIndex === -1 ? undefined : String.fromCharCode(65 + letterIndex);
+	}
+
+	// 字母答案（`B`、`1-B` 去除前缀后）
+	return /^[A-Za-z]$/.test(body) ? body.toUpperCase() : undefined;
 }
 
 /** 阅读理解和完形填空的共同处理器 */
