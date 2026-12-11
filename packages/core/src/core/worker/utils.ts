@@ -249,3 +249,50 @@ export function splitAnswerBySpaceSafely(answer: string, maxLengthRatio = 3): st
 
 	return parts;
 }
+
+/**
+ * 编号列表答案拆分：将 `1. xxx 2. yyy 3. zzz` 这类答案拆成多个填空答案。
+ *
+ * 适用条件（避免误拆正常句子）：
+ * - 至少两个编号项；
+ * - 编号从 0 或 1 开始且严格递增；
+ * - 每项内容非空。
+ *
+ * 支持中英文常见前缀与全角句点，例如：
+ * `AI. 1. check 2. A couple of 3. definitely`
+ * `答案：1．第一空 2．第二空`
+ *
+ * @returns 拆分后的答案数组；不满足条件时返回 undefined
+ */
+export function splitAnswerByNumberedList(answer: string): string[] | undefined {
+	const text = answer.trim();
+	if (!text) return undefined;
+
+	// 编号前允许是段首、空白或常见分隔符；编号后必须紧跟句点和空白（用户规则 \d\.\s）
+	const markerRe = /(^|[\s：:，,;；(（])(\d+)[.．]\s+/g;
+	const markers: { num: number; numberStart: number; contentStart: number }[] = [];
+	let match: RegExpExecArray | null;
+	while ((match = markerRe.exec(text))) {
+		markers.push({
+			num: Number(match[2]),
+			numberStart: match.index + match[1].length,
+			contentStart: match.index + match[0].length
+		});
+	}
+	if (markers.length < 2) return undefined;
+
+	const first = markers[0].num;
+	if (first !== 0 && first !== 1) return undefined;
+	for (let i = 1; i < markers.length; i++) {
+		if (markers[i].num !== first + i) return undefined;
+	}
+
+	const result: string[] = [];
+	for (let i = 0; i < markers.length; i++) {
+		const end = i + 1 < markers.length ? markers[i + 1].numberStart : text.length;
+		const item = text.slice(markers[i].contentStart, end).trim();
+		if (!item) return undefined;
+		result.push(item);
+	}
+	return result;
+}
