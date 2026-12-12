@@ -253,7 +253,9 @@ export function splitAnswerBySpaceSafely(answer: string, maxLengthRatio = 3): st
 /**
  * 编号列表答案拆分：将 `1. xxx 2. yyy 3. zzz` 这类答案拆成多个填空答案。
  *
- * 同时兼容极端格式：编号后无句点、仅空格分隔，例如 `1 vitamins 2 calories ...`。
+ * 同时兼容极端格式：
+ * - 编号后无句点、仅空格分隔，例如 `1 vitamins 2 calories ...`
+ * - 顿号编号且下一项直接紧跟上一项内容，例如 `1、全面领导制度2、人民代表大会制度`
  *
  * 适用条件（避免误拆正常句子）：
  * - 至少两个编号项；
@@ -264,6 +266,7 @@ export function splitAnswerBySpaceSafely(answer: string, maxLengthRatio = 3): st
  * `AI. 1. check 2. A couple of 3. definitely`
  * `答案：1．第一空 2．第二空`
  * `1 vitamins 2 calories 3 cardio`
+ * `1、第一空2、第二空`
  *
  * @returns 拆分后的答案数组；不满足条件时返回 undefined
  */
@@ -271,20 +274,33 @@ export function splitAnswerByNumberedList(answer: string): string[] | undefined 
 	const text = answer.trim();
 	if (!text) return undefined;
 
-	// 编号前允许是段首、空白或常见分隔符；
-	// 句点存在时其后必须是空白或中文字符（`1. 第一空`、`1．第一空` 均可），
-	// 排除 `1.2`（小数）与 `1.a`（字母子项）这类非列表编号；
-	// 句点省略时必须有空白分隔（`1 第一空`）
-	const markerRe = /(^|[\s：:，,;；(（])(\d+)(?:[.．](?:\s+|(?=[一-鿿＀-￯]))|\s+)/g;
-	const markers: { num: number; numberStart: number; contentStart: number }[] = [];
-	let match: RegExpExecArray | null;
-	while ((match = markerRe.exec(text))) {
-		markers.push({
-			num: Number(match[2]),
-			numberStart: match.index + match[1].length,
-			contentStart: match.index + match[0].length
-		});
+	interface Marker {
+		num: number;
+		numberStart: number;
+		contentStart: number;
 	}
+	const markers: Marker[] = [];
+
+	// 句点/空格形式：`1. xxx`、`1 xxx`，前缀必须是段首、空白或常见分隔符；
+	// 句点存在时其后必须是空白或中文字符（`1. 第一空`、`1．第一空` 均可），
+	// 排除 `1.2`（小数）与 `1.a`（字母子项）这类非列表编号
+	const dotOrSpaceRe = /(^|[\s：:，,;；(（])(\d+)(?:[.．](?:\s+|(?=[一-鿿＀-￯]))|\s+)/g;
+	// 顿号形式：`1、xxx`，顿号本身是强分隔符，前缀允许任意字符（`制度2、` 可命中），
+	// 但不能紧跟数字或句点（排除 `12、` 拆出 `2、`、`1.2、` 这类干扰）
+	const dunhaoRe = /(^|[^\d.])(\d+)、\s*/g;
+
+	for (const re of [dotOrSpaceRe, dunhaoRe]) {
+		let match: RegExpExecArray | null;
+		while ((match = re.exec(text))) {
+			markers.push({
+				num: Number(match[2]),
+				numberStart: match.index + match[1].length,
+				contentStart: match.index + match[0].length
+			});
+		}
+	}
+	// 两种形式各自独立匹配，需按出现位置合并排序
+	markers.sort((a, b) => a.numberStart - b.numberStart);
 	if (markers.length < 2) return undefined;
 
 	const first = markers[0].num;
