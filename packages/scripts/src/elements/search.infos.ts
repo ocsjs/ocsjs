@@ -8,9 +8,16 @@ import { createAccordionCard } from '../utils/ui';
  * 含 query string 与 fragment，避免 URL 被截断（如带 ?response-content-disposition=... 的鉴权链接）
  * 排除空白/引号/</CJK，避免跨越标签或吞掉相邻中文
  * 忽略大小写，适配平台返回大写扩展名的链接（如 .PNG）
+ * 第二个分支适配雨课堂图片题：qn-sc0.yuketang.cn/ue_i/ 无扩展名图片链接
  */
-const IMG_LINK_RE =
-	/https?:\/\/[^"'<\s一-鿿]+?\.(?:png|jpe?g|gif|bmp|webp|svg)(?:\?[^\s"'<>一-鿿]*)?(?:#[^\s"'<>一-鿿]*)?/gi;
+/** 雨课堂图片题：qn-sc0.yuketang.cn/ue_i/ 无扩展名图片链接 */
+const YKT_IMG_LINK_RE = /https?:\/\/[^"'<\s]*?\.yuketang\.cn\/ue_i\/[\w/-]+/gi;
+const IMG_LINK_RE = new RegExp(
+	/https?:\/\/[^"'<\s一-鿿]+?\.(?:png|jpe?g|gif|bmp|webp|svg)(?:\?[^\s"'<>一-鿿]*)?(?:#[^\s"'<>一-鿿]*)?/.source +
+		'|' +
+		YKT_IMG_LINK_RE.source,
+	'gi'
+);
 
 /**
  * 判断是否有图片链接，如果有则使用 <img> 标签包裹，但如果已经被 <img> 包裹则不处理

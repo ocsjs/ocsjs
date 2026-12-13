@@ -216,8 +216,14 @@ const MIN_IMAGE_DIMENSION = 14;
 /**
  * 匹配图片 URL：非贪婪且排除中文/全角字符，避免跨越多个 URL 或中文文本拼成非法 URL
  * 供 createImageSuggestion 及外部（消息气泡文本压缩等）复用
+ * 第二个分支适配雨课堂图片题：qn-sc0.yuketang.cn/ue_i/ 无扩展名图片链接
  */
-export const IMAGE_URL_REGEX = /https?:\/\/[^\s一-鿿＀-￯]+?\.(?:png|jpe?g|gif|bmp|webp|svg)(?:\?[^\s一-鿿＀-￯]*)?/gi;
+export const IMAGE_URL_REGEX = new RegExp(
+	/https?:\/\/[^\s一-鿿＀-￯]+?\.(?:png|jpe?g|gif|bmp|webp|svg)(?:\?[^\s一-鿿＀-￯]*)?/.source +
+		'|' +
+		/https?:\/\/[^\s]*?\.yuketang\.cn\/ue_i\/[\w/-]+/.source,
+	'gi'
+);
 
 export async function createImageSuggestion(
 	title: string,

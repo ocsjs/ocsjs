@@ -958,11 +958,24 @@ function cloneYktForTextExtract(el: HTMLElement): HTMLElement {
  * 如 "…内容包括：____、____、____、____。"
  */
 function extractYktTitleText(el: HTMLElement): string {
+	return extractYktTitle(el).text;
+}
+
+/**
+ * 提取题干文本与图片：横线填空题的答案输入框（placeholder="输入答案"）无文本内容，
+ * 提取时会"消失"导致题库无法识别这是填空题；
+ * 这里先克隆元素并把每个横线输入框替换为 ____ 文本再提取，
+ * 如 "…内容包括：____、____、____、____。"
+ *
+ * images 按文档顺序收集题目图片 URL（雨课堂图片题为 qn-sc0.yuketang.cn/ue_i/ 无扩展名链接），
+ * 供 buildAnswererEnv 图片题优化（suggestion 提示词 + base64 上传）使用。
+ */
+function extractYktTitle(el: HTMLElement): { text: string; images: string[] } {
 	const clone = cloneYktForTextExtract(el);
 	for (const input of Array.from(clone.querySelectorAll(selectors.question.blank))) {
 		input.replaceWith('____');
 	}
-	return extractTextWithImages(clone).text;
+	return extractTextWithImages(clone);
 }
 
 function createYktAnswerWorker({
@@ -973,35 +986,41 @@ function createYktAnswerWorker({
 	answerSeparators
 }: CommonWorkOptions) {
 	const redundanceWords = redundanceWordsText.split('\n').filter(Boolean);
-	const titleTransform = (titles: (HTMLElement | null)[]) =>
-		titles
+	/** 题干提取（含图片 URL 数组，供图片题优化：suggestion 提示词占位符 + base64 上传题库） */
+	const titleTransformWithImages = (titles: (HTMLElement | null)[]) => {
+		const results = titles
 			// 纯公式/图片题干 innerText 为空但仍是有效题目（公式会提取为 LaTeX 文本），不能过滤
-			.filter((t) => !!t && (!!t.textContent?.trim() || !!t.querySelector('img')))
-			.map((t) =>
-				t
-					? removeRedundantWords(
-							StringUtils.of(extractYktTitleText(t)).nowrap(' ').nospace().toString().trim(),
-							redundanceWords
-					  )
-					: ''
-			)
-			.join(',');
+			.filter((t): t is HTMLElement => !!t && (!!t.textContent?.trim() || !!t.querySelector('img')))
+			.map((t) => {
+				const extracted = extractYktTitle(t);
+				return {
+					text: removeRedundantWords(
+						StringUtils.of(extracted.text).nowrap(' ').nospace().toString().trim(),
+						redundanceWords
+					),
+					images: extracted.images
+				};
+			});
+		return { text: results.map((r) => r.text).join(','), images: results.flatMap((r) => r.images) };
+	};
+	const titleTransform = (titles: (HTMLElement | null)[]) => titleTransformWithImages(titles).text;
 
-	/** 选项文本：取选项内容部分（去掉 A/B/C/D 字母与勾选框） */
-	const optionText = (option: HTMLElement) => {
+	/** 选项提取：取选项内容部分（去掉 A/B/C/D 字母与勾选框），文本与图片分离 */
+	const optionExtract = (option: HTMLElement): { text: string; images: string[] } => {
 		// 判断题选项为 √/× 图标（无文本，input value="true/false"），
 		// 用 value 合成文本供默认答案解析器匹配（对/错词表）
 		const input = option.querySelector('input');
 		if (input?.value === 'true') {
-			return '对';
+			return { text: '对', images: [] };
 		}
 		if (input?.value === 'false') {
-			return '错';
+			return { text: '错', images: [] };
 		}
 		const textEl = option.querySelector(selectors.question.optionText);
-		// 经克隆提取：选项中的 kfformula 公式图片同样还原为 LaTeX 文本
-		return extractTextWithImages(cloneYktForTextExtract((textEl as HTMLElement) ?? option)).text;
+		// 经克隆提取：选项中的 kfformula 公式图片还原为 LaTeX 文本，普通图片保留 URL
+		return extractTextWithImages(cloneYktForTextExtract((textEl as HTMLElement) ?? option));
 	};
+	const optionText = (option: HTMLElement) => optionExtract(option).text;
 
 	// OCSWorker 的 root 传字符串时会在【全局 document】上查询，
 	// 而雨课堂作业在 iframe 内（AI学伴课程页内嵌 iframe-exercise），
@@ -1048,14 +1067,18 @@ function createYktAnswerWorker({
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransform(elements.titles),
+			// 携带 images：图片题（雨课堂 ue_i 无扩展名图片）走图片题优化上传，答案 [图片N] 还原后参与匹配
+			titleTransform: (elements) => titleTransformWithImages(elements.titles),
 			optionsTransform: (elements, ctx) => {
 				// 顺带解析题型写入上下文
 				ctx.type = parseYktQuestionType(elements.type?.[0]?.textContent ?? '');
 				if (ctx.type === 'completion') {
 					return '';
 				}
-				return (elements.options ?? []).map((o: HTMLElement) => optionText(o)).join('\n');
+				const results: { text: string; images: string[] }[] = (elements.options ?? []).map((o: HTMLElement) =>
+					optionExtract(o)
+				);
+				return { text: results.map((r) => r.text).join('\n'), images: results.flatMap((r) => r.images) };
 			},
 			answererWrappers,
 			period
