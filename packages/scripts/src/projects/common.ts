@@ -1781,25 +1781,17 @@ export const CommonProject = Project.create({
 					content.replaceChildren(h('span', '搜索中...'));
 
 					if (value) {
-						const t = Date.now();
 						const { env } = await buildAnswererEnv({
 							title: value,
 							enableImageOptimize: CommonProject.scripts.settings.cfg.imageOptimize
 						});
 						const infos = await defaultAnswerWrapperHandler(CommonProject.scripts.settings.cfg.answererWrappers, env);
-						// 耗时计算
-						const resume = ((Date.now() - t) / 1000).toFixed(2);
 
 						content.replaceChildren(
 							h(
 								'div',
 								[
-									h('hr'),
-									h(
-										'div',
-										{ style: { color: '#a1a1a1' } },
-										`搜索到 ${infos.map((i) => i.results).flat().length} 个结果，共耗时 ${resume} 秒`
-									),
+									h('div', { style: { color: '#a1a1a1', marginBottom: '4px' } }),
 									h(SearchInfosElement, {
 										infos: infos.map((info) => ({
 											results: info.results.map(
@@ -1823,16 +1815,19 @@ export const CommonProject = Project.create({
 					}
 				};
 
-				const button = h('button', '搜索', (button) => {
-					button.className = 'base-style-button';
-					button.style.width = '120px';
-					button.onclick = () => {
-						search(this.cfg.searchValue);
-					};
-				});
-				const searchContainer = h('div', { style: { textAlign: 'end' } }, [button]);
-
-				panel.body.append(h('div', [content, searchContainer]));
+				panel.body.append(
+					h('div', [
+						h('div', { style: { paddingRight: '8px', textAlign: 'end', margin: '8px 0px' } }, [
+							$ui.button('搜索', {
+								style: { width: '120px' },
+								onclick: () => {
+									search(this.cfg.searchValue);
+								}
+							})
+						]),
+						content
+					])
+				);
 			}
 		}),
 		edgeMinimize: new Script({

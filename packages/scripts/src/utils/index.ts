@@ -146,12 +146,12 @@ export function createQuestionTitleExtra(question: string, ...left: HTMLElement[
 		}
 	};
 	/** 复制题目按钮（点击后短暂显示反馈） */
-	const copyBtn = $ui.button('复制', btnAttrs);
+	const copyBtn = $ui.button('📋复制', btnAttrs);
 	copyBtn.onclick = () => {
 		navigator.clipboard.writeText(question);
 		copyBtn.value = '已复制√';
 		setTimeout(() => {
-			copyBtn.value = '复制';
+			copyBtn.value = '📋复制';
 		}, 500);
 	};
 	/** 百度搜题按钮 */

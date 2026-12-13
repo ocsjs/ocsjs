@@ -1,5 +1,5 @@
 import { SimplifyWorkResult, splitAnswer, $, QuestionTypes } from '@ocsjs/core';
-import { $ui, h } from 'easy-us';
+import { $ui, h, $message } from 'easy-us';
 import { createQuestionTitleExtra } from '../utils';
 import { createAccordionCard } from '../utils/ui';
 
@@ -109,6 +109,23 @@ export class SearchInfosElement extends HTMLElement {
 					header: [
 						homeLink,
 						...(info.error ? [] : [h('span', { className: 'text-secondary' }, ` 共 ${info.results.length} 个结果`)])
+					],
+					headerTrailing: [
+						$ui.tooltip(
+							h(
+								'span',
+								{
+									title: '点击复制答案',
+									onclick(ev) {
+										navigator.clipboard.writeText(info.results.map((r) => r[1]).join('\n'));
+										ev.preventDefault();
+										ev.stopPropagation();
+										$message.success('复制成功');
+									}
+								},
+								'📋'
+							)
+						)
 					],
 					body: (info.error
 						? /** 显示错误信息 */
