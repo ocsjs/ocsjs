@@ -1,5 +1,48 @@
 # Changelog
 
+## [5.9.0](https://github.com/ocsjs/ocsjs/compare/5.8.1...5.9.0) (2026-12-12)
+
+
+### ✨ 新功能
+
+* **build:** 用户脚本产物可读性改造——模块边界注释与第三方库/样式单行化 ([d285202](https://github.com/ocsjs/ocsjs/commit/d285202435209ff70276dcd9f7a32c962db59941))
+* **cx:** 超星学习通视频弹题支持题库答题 ([496f1af](https://github.com/ocsjs/ocsjs/commit/496f1af98e9225c5fce88141d65648aaabda03b4))
+* 增加超星章节测试视频题、音频录音题答题支持。修复连线题格式问题 ([a62f23d](https://github.com/ocsjs/ocsjs/commit/a62f23d0e9d5fc3795c1c8e32c24907b98bc0176))
+* 适配超星新版章节测试阅读理解题型 ([cb303ba](https://github.com/ocsjs/ocsjs/commit/cb303bae5272cd4092205c54859e449964fda376))
+
+
+### 🐛 问题修复
+
+* **cx:** 学习通填空题按普通分数格式写入 LaTeX 数值分数 ([4481d33](https://github.com/ocsjs/ocsjs/commit/4481d33f01d6130836b27fcffd6c78a2fa28ac2f))
+* **zhs:** 复习已完成视频时从头播放 ([d1967c6](https://github.com/ocsjs/ocsjs/commit/d1967c6d698f5d8fe7e49bd26db10766870e8b11))
+* 图片下载或读取取消时立即结束转换 ([c0d57fa](https://github.com/ocsjs/ocsjs/commit/c0d57fa0ba4d6de70e142f7f94324ad145e9e43d))
+
+
+### ⚡ 优化改进
+
+* OCSWorkerAPI更新 新增预计算元素集模式 ([ff3b9e0](https://github.com/ocsjs/ocsjs/commit/ff3b9e0d5ab48a941aa7170ed206092f870279ff))
+* 优化CI代码格式报错 ([0fdc722](https://github.com/ocsjs/ocsjs/commit/0fdc7223721f7ce10a5af0f428ef2f3f39fe6015))
+* 优化搜题气泡显示 ([aa02fe7](https://github.com/ocsjs/ocsjs/commit/aa02fe7e8698c02627a939ae2b477539f63df7fa))
+* 优化超星视频题目处理：题干 .tkItem_title 精确提取（去污染）、handled 时机、handleVideoQuizResult 弹窗收尾 ([07560fc](https://github.com/ocsjs/ocsjs/commit/07560fcb5e9bd130ed8273e36f66091935c47f10))
+* 优化超星闯关模式提示显示错误、优化闯关模式判断逻辑 ([0326b71](https://github.com/ocsjs/ocsjs/commit/0326b717b36dbf4c49817bba4bb040bb3db5a272))
+* 增加侧边图标吸附下的版本号小字 ([d0e0e83](https://github.com/ocsjs/ocsjs/commit/d0e0e83878359931bf00cae54448f464f13f61e3))
+* 增加超星域名适配 ccqmxx.cn ([3d2bef8](https://github.com/ocsjs/ocsjs/commit/3d2bef87a870cf9b30563fc47b350469fe3d4454))
+* 更新超星视频内自动答题文案提示 ([fbbe98b](https://github.com/ocsjs/ocsjs/commit/fbbe98ba661bae7933b3b1573468c3a62f5720d3))
+* 统一 elements.xxx 的元素类型全面改为 HTMLElement | null ([db2e210](https://github.com/ocsjs/ocsjs/commit/db2e21060b64e6e76b6fe665c66a3d2fec860d7e))
+* 适配填空题格式答案 “1. xxx 2. yyy” ([46aa208](https://github.com/ocsjs/ocsjs/commit/46aa2081034758395ae474f55846b4a0e8313a18))
+* 适配职教云新任务点类型office-&gt;ppt ([af88b8d](https://github.com/ocsjs/ocsjs/commit/af88b8dc67ff181ae7544a54880d3221a01d8913))
+* 适配超星填空题答案新格式 1 xx 2 xx ([07999cb](https://github.com/ocsjs/ocsjs/commit/07999cb36d156acb3549ccfaccceb0c1b0fdbe12))
+* 适配超星填空题答案新格式 1、xx2、xx ([da97e0c](https://github.com/ocsjs/ocsjs/commit/da97e0c3065f43d7cd46c3d72997915de0f5315c))
+* 适配超星连线图片题 ([c8bf33e](https://github.com/ocsjs/ocsjs/commit/c8bf33eb643014522a1c217cff9e51c01fe0a737))
+* 适配超星随堂练习变体 ([43b0a8f](https://github.com/ocsjs/ocsjs/commit/43b0a8fd0570a281026fd39aa1b269105f3cff5a))
+* 适配超星章节测试多文件资源加载慢的问题 ([cc7b4cc](https://github.com/ocsjs/ocsjs/commit/cc7b4cc0086f41a330562080f3ea64776e5b3157))
+* 适配超星章节测试排序题 ([46450be](https://github.com/ocsjs/ocsjs/commit/46450be3510690a8b74931edf54f194e1f7504b1))
+
+
+### ♻️ 代码重构
+
+* 以自研小工具替代 lodash/semver/marked 依赖 ([a9efb1c](https://github.com/ocsjs/ocsjs/commit/a9efb1c5d8e2e966b8602b893f54179fe165f272))
+
 ## [5.8.1](https://github.com/ocsjs/ocsjs/compare/5.8.0...5.8.1) (2026-12-08)
 
 
