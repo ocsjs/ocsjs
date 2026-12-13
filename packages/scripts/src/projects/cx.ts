@@ -2801,7 +2801,10 @@ const JobRunner = {
 				 * ul li label:not(.after) 判断题
 				 * ul li textarea 填空题
 				 */
-				const options = $qsa(root, ['ul li .after', 'ul .InpDIV', 'ul li label:not(.before)'].join(', '));
+				const options = $qsa(
+					root,
+					['ul li .after', 'ul li textarea', 'ul textarea', 'ul .InpDIV', 'ul li label:not(.before)'].join(', ')
+				);
 				const typeInputs = $qsa<HTMLInputElement>(root, 'input[id^="answertype"]');
 
 				elements.push({
