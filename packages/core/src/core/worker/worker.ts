@@ -326,7 +326,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 									const handler = this.opts.work.handler;
 									res = await resolver(result.ctx.searchInfos, result.ctx.elements.options as HTMLElement[], handler);
 								} else {
-									error = '题目类型解析失败, 请自行提供解析器, 或者忽略此题。';
+									error = '题目类型解析失败, 清前往交流群找到管理员，截图并反馈问题。';
 								}
 							} else {
 								error = 'elements.options 为空 ! 使用默认处理器, 必须提供题目选项的选择器。';
