@@ -178,7 +178,8 @@ const state = {
 		 */
 		questionPositionSyncHandler: {
 			cx: (index: number) => {
-				const el = $qsa('[id*="sigleQuestionDiv"], .questionLi')[index];
+				// 阅读理解适配
+				const el = $qsa('.questionLi:not(:has(.readComprehensionQues)),[class*=readingItem]')[index];
 				if (el) {
 					window.scrollTo({
 						top: el.getBoundingClientRect().top + window.pageYOffset - 50,

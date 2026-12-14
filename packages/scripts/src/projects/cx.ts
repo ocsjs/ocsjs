@@ -1275,33 +1275,72 @@ function workOrExam(
 	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
 	const workOrExamQuestionTitleText = (titles: (HTMLElement | null)[]) => workOrExamQuestionTitleTransform(titles).text;
 
+	const elements: PrecomputedElements<any>[] = [];
+
+	$qsa('.questionLi').map((root) => {
+		const questionTypeInput = $qsa<HTMLInputElement>(
+			root,
+			type === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]'
+		);
+		const questionType =
+			(questionTypeInput ? getQuestionType(parseInt(questionTypeInput[0].value)) : undefined) || 'unknown';
+
+		let titles: HTMLElement[] = [];
+
+		if (preview_mode) {
+			titles = $qsa(
+				root,
+				[
+					':scope > h3',
+					':scope > div:not(.stem_answer,.mark_answer,.readComprehensionQues)',
+					':scope > p',
+					'.line_wid_half.fl,.line_wid_half.fr'
+				].join(',')
+			).filter((e) => !!e.textContent?.trim());
+		} else {
+			titles = $qsa(root, ['.splitS-left .mark_name', '.line_wid_half.fl,.line_wid_half.fr'].join(',')).filter(
+				(e) => !!e.textContent?.trim()
+			);
+		}
+
+		if (questionType === 'reader') {
+			const readingItems = $qsa(root, '[class*=readingItem]');
+			elements.push(
+				...readingItems.map((item) => {
+					// 创建新 input type，走选择题复用流程
+					const readingTypeInput = h('input', { value: item.getAttribute('qtype') || '0' });
+					readingTypeInput.setAttribute('type', 'hidden');
+					readingTypeInput.setAttribute('name', 'answertype1234');
+					readingTypeInput.setAttribute('value', item.getAttribute('qtype') || '0');
+					return {
+						root: item,
+						type: [readingTypeInput],
+						titles: [...titles, $qs(item, '.reader_answer_tit')],
+						options: $qsa(item, '.stem_answer .answer_p')
+					};
+				})
+			);
+		} else if (questionType === 'fill') {
+			elements.push({
+				root,
+				type: questionTypeInput,
+				titles,
+				options: $qsa(root, '.filling_answer')
+			});
+		} else {
+			elements.push({
+				root,
+				type: questionTypeInput,
+				titles,
+				options: $qsa(root, '.answerBg .answer_p, .textDIV, .eidtDiv')
+			});
+		}
+	});
+
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: '.questionLi',
-		elements: {
-			titles: (root) =>
-				$qsa(
-					root,
-					// 非预览模式的样式跟正常的不一样
-					!preview_mode
-						? ['.splitS-left .mark_name', '.line_wid_half.fl,.line_wid_half.fr'].join(',')
-						: [
-								':scope > h3',
-								':scope > div:not(.stem_answer,.mark_answer)',
-								':scope > p',
-								'.line_wid_half.fl,.line_wid_half.fr'
-						  ].join(',')
-				).filter((e) => !!e.textContent?.trim()),
-			options: '.answerBg .answer_p, .textDIV, .eidtDiv',
-			type: type === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]',
-			lineAnswerInput: '.line_answer input[name^=answer]',
-			lineSelectBox: '.line_answer_ct .selectBox ',
-			/** 阅读理解 */
-			reading: '.reading_answer',
-			/** 完形填空 */
-			filling: '.filling_answer'
-		},
+		elements: elements,
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
@@ -1333,9 +1372,10 @@ function workOrExam(
 			// 在非预览模式下会出现多个干扰项 type，这里提取正确的
 
 			const type = getQuestionType(
-				parseInt(elements.type.find((t) => t.getAttribute('name')?.match(/type\d+/))?.getAttribute('value') || '-1')
+				parseInt(
+					elements.type.find((t) => t.getAttribute('name')?.match(/answertype\d+/))?.getAttribute('value') || '-1'
+				)
 			);
-
 			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
 				const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
 				return await resolver(searchInfos, elements.options as HTMLElement[], async (type, answer, option) => {
@@ -1365,6 +1405,8 @@ function workOrExam(
 			}
 			// 连线题自定义处理
 			else if (type && type === 'line') {
+				const lineAnswerInput = $qsa(ctx.root, '.line_answer input[name^=answer]');
+				const lineSelectBox = $qsa(ctx.root, '.line_answer_ct .selectBox ');
 				// 第二组（右侧列表）图片顺序对应字母 A、B、C...
 				const secondGroupImages = $qsa<HTMLImageElement>(ctx.root, '.line_wid_half.fr img').map((img) => img.src);
 				for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
@@ -1374,15 +1416,15 @@ function workOrExam(
 					}
 					if (
 						ans.filter(Boolean).length !== 0 &&
-						elements.lineAnswerInput &&
-						ans.filter(Boolean).length === elements.lineSelectBox.length
+						lineAnswerInput &&
+						ans.filter(Boolean).length == lineSelectBox.length
 					) {
 						// 先将答案映射为第二组选项字母（支持图片占位符），全部可解析才执行选择
 						const resolved = ans.map((item) => resolveCxLineAnswer(elements.titles, secondGroupImages, item));
 						if (resolved.every((item): item is string => !!item)) {
 							//  选择答案
-							for (let index = 0; index < elements.lineSelectBox.length; index++) {
-								const box = elements.lineSelectBox[index];
+							for (let index = 0; index < lineSelectBox.length; index++) {
+								const box = lineSelectBox[index];
 								$qs(box, `li[data=${resolved[index]}] a`)?.click();
 								await $.sleep(200);
 							}
@@ -1396,12 +1438,12 @@ function workOrExam(
 			}
 			// 完形填空
 			else if (type && type === 'fill') {
-				return readerAndFillHandle(searchInfos, elements.filling);
+				return readerAndFillHandle(searchInfos, elements.options || []);
 			}
-			// 阅读理解
-			else if (type && type === 'reader') {
-				return readerAndFillHandle(searchInfos, elements.reading);
-			}
+			// // 阅读理解
+			// else if (type && type === 'reader') {
+			// 	return readerAndFillHandle(searchInfos, elements.reading);
+			// }
 
 			return { finish: false };
 		},
@@ -3389,7 +3431,7 @@ export function waitForQuestionResources(doc: Document, timeout = 60 * 1000): Pr
 }
 
 /** 阅读理解和完形填空的共同处理器 */
-async function readerAndFillHandle(searchInfos: SearchInformation[], list: HTMLElement[]) {
+async function readerAndFillHandle(searchInfos: SearchInformation[], list: (HTMLElement | null)[]) {
 	for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
 		let ans = answers;
 
