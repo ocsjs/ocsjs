@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.10.0](https://github.com/ocsjs/ocsjs/compare/5.9.0...5.10.0) (2026-12-14)
+
+
+### ✨ 新功能
+
+* 增加雨课堂图片题自动答题适配 ([ceb4b7f](https://github.com/ocsjs/ocsjs/commit/ceb4b7f91a50e560aaa552ae43caf42fa80a8397))
+
+
+### 🐛 问题修复
+
+* 修复AI教学中心作业纯图片题无法完成的BUG ([911d1cc](https://github.com/ocsjs/ocsjs/commit/911d1cc5a654c175c30c4332af1a91b43eb626a6))
+
+
+### ⚡ 优化改进
+
+* 优化答题器类型解析失败的反馈文案 ([2a85770](https://github.com/ocsjs/ocsjs/commit/2a85770f070b730c630acf66b24c5c26e314e571))
+* 修复超星填空简答题无法填入的BUG ([1468848](https://github.com/ocsjs/ocsjs/commit/1468848c92011fcb7c2737583a56bc702ecdad80))
+* 增加搜索结果复制按钮、优化在线搜题布局 ([e02c52a](https://github.com/ocsjs/ocsjs/commit/e02c52a9bd2a782a05ce96f42ec1cf16033c2de0))
+* 增加搜索结果选项显示和复制 ([38eff60](https://github.com/ocsjs/ocsjs/commit/38eff6099b4b52f0a54453a3d8f36fb5b251d6fc))
+* 适配超星作业考试的阅读理解题目 ([92cce44](https://github.com/ocsjs/ocsjs/commit/92cce446d340a02b5986d52ff3c831709bbcbbf4))
+
 ## [5.9.0](https://github.com/ocsjs/ocsjs/compare/5.8.1...5.9.0) (2026-12-12)
 
 
