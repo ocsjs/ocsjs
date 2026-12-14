@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.10.1](https://github.com/ocsjs/ocsjs/compare/5.10.0...5.10.1) (2026-12-14)
+
+
+### 🐛 问题修复
+
+* 修复超星考试题目类型读取问题 ([7e29461](https://github.com/ocsjs/ocsjs/commit/7e294613d6dff081d14152f23a5ccbc299170dca))
+
 ## [5.10.0](https://github.com/ocsjs/ocsjs/compare/5.9.0...5.10.0) (2026-12-14)
 
 
