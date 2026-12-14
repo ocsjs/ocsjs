@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.10.2](https://github.com/ocsjs/ocsjs/compare/5.10.1...5.10.2) (2026-12-14)
+
+
+### ⚡ 优化改进
+
+* 优化搜索结果答案的间隔显示 ([3ccb112](https://github.com/ocsjs/ocsjs/commit/3ccb1122651183a71640869a3be287fd635f135b))
+* 增加超星 xatzy.cn 域名适配 ([fe528a9](https://github.com/ocsjs/ocsjs/commit/fe528a932af85bb53f0b861f56061e6e85858672))
+* 新增超星问卷调查支持 ([8037a90](https://github.com/ocsjs/ocsjs/commit/8037a90170a3907a19bfa248ec075b87c00eb94d))
+
 ## [5.10.1](https://github.com/ocsjs/ocsjs/compare/5.10.0...5.10.1) (2026-12-14)
 
 
