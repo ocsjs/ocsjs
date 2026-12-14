@@ -515,6 +515,7 @@ export class CustomOCSWorker extends CommonEventEmitter<WorkerEvents> {
 			const question = questions[index];
 			results[index] = {
 				question: question.text,
+				options: question.options,
 				requested: false,
 				resolved: false,
 				searchInfos: [],

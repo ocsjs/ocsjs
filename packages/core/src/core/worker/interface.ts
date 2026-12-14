@@ -93,6 +93,8 @@ export interface WorkResult<E extends RawElements> {
 export interface SimplifyWorkResult {
 	/** 题目 */
 	question: string;
+	/** 选项 */
+	options: string[];
 	/** 题目类型 */
 	type: QuestionTypes;
 	/** 答题错误信息 */
@@ -300,7 +302,9 @@ export interface WorkOptions<E extends RawElements> {
 
 export interface CustomWorkOptions {
 	period: number;
-	questions: () => { text: string; type: QuestionTypes }[] | Promise<{ text: string; type: QuestionTypes }[]>;
+	questions: () =>
+		| { text: string; options: string[]; type: QuestionTypes }[]
+		| Promise<{ text: string; options: string[]; type: QuestionTypes }[]>;
 	answerer: (question: string) => SearchInformation[] | Promise<SearchInformation[]>;
 	resolver: (searchInfos: SearchInformation[]) => ResolverResult | Promise<ResolverResult>;
 

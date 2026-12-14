@@ -126,7 +126,7 @@ window.addEventListener('beforeunload', () => {
  * @param question 题目文本（复制/搜索用）
  * @param left 需要放在"复制"按钮左侧的元素（如题型标签），避免独占一行高度
  */
-export function createQuestionTitleExtra(question: string, ...left: HTMLElement[]) {
+export function createQuestionTitleExtra(question: string, options: string[], ...left: HTMLElement[]) {
 	/**
 	 * 通用次要按钮样式 + 原有紧凑尺寸。
 	 * 注意必须用 flex 居中而非 line-height：appearance:none 后 input 文本垂直位置由字体
@@ -146,12 +146,13 @@ export function createQuestionTitleExtra(question: string, ...left: HTMLElement[
 		}
 	};
 	/** 复制题目按钮（点击后短暂显示反馈） */
-	const copyBtn = $ui.button('📋复制', btnAttrs);
+	const BTN_TEXT = '📋复制';
+	const copyBtn = $ui.button(BTN_TEXT, btnAttrs);
 	copyBtn.onclick = () => {
-		navigator.clipboard.writeText(question);
+		navigator.clipboard.writeText(question + '\n' + options.join('\n'));
 		copyBtn.value = '已复制√';
 		setTimeout(() => {
-			copyBtn.value = '📋复制';
+			copyBtn.value = BTN_TEXT;
 		}, 500);
 	};
 	/** 百度搜题按钮 */

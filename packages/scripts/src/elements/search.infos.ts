@@ -57,6 +57,8 @@ export class SearchInfosElement extends HTMLElement {
 	infos: SimplifyWorkResult['searchInfos'] = [];
 	/** 当前的题目 */
 	question: string = '';
+	/** 当前的选项 */
+	options: string[] = [];
 
 	type: QuestionTypes;
 
@@ -75,16 +77,19 @@ export class SearchInfosElement extends HTMLElement {
 			h(
 				'div',
 				[
-					h('div', { className: 'title-content' }, [
-						...question
-							.split('\n')
-							.map((l) => l.trim())
-							.filter(Boolean)
-							.map((l) => h('div', { innerHTML: l }))
-					]),
+					$ui.tooltip(
+						h('div', { className: 'title-content', title: ['选项：', ...this.options].join('\n') }, [
+							...question
+								.split('\n')
+								.map((l) => l.trim())
+								.filter(Boolean)
+								.map((l) => h('div', { innerHTML: l }))
+						])
+					),
 					// 题型标签放到操作行内"复制"按钮左侧，避免独占一行高度
 					createQuestionTitleExtra(
 						this.question,
+						this.options,
 						...(type_label ? [h('span', { className: 'search-result-question-type' }, type_label)] : [])
 					)
 				],

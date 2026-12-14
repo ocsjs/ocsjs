@@ -1683,6 +1683,7 @@ export const CommonProject = Project.create({
 									h(SearchInfosElement, {
 										infos: result.searchInfos,
 										question: result.question,
+										options: result.options,
 										type: result.type
 									})
 								]);

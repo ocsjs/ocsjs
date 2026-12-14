@@ -596,6 +596,12 @@ export function simplifyWorkResult(
 		error: wr.error,
 		type: wr.ctx?.type,
 		question,
+		options:
+			wr.ctx?.type === 'completion'
+				? []
+				: wr.ctx?.elements.options
+						?.filter(Boolean)
+						.map((o) => extractTextWithImages(o!).text.replace(/\s+/g, ' ').trim()) || [],
 		finish: wr.result?.finish,
 		searchInfos:
 			wr.ctx?.searchInfos.map((sr) => ({
