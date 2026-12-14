@@ -179,13 +179,14 @@ const state = {
 		questionPositionSyncHandler: {
 			cx: (index: number) => {
 				// 阅读理解适配
-				const el = $qsa('.questionLi:not(:has(.readComprehensionQues)),[class*=readingItem]')[index];
-				if (el) {
-					window.scrollTo({
-						top: el.getBoundingClientRect().top + window.pageYOffset - 50,
-						behavior: 'smooth'
-					});
-				}
+				$qsa('.questionLi:not(:has(.readComprehensionQues)),[class*=readingItem]')[index]?.scrollIntoView({
+					behavior: 'smooth',
+					block: 'center'
+				});
+			},
+			'cx-questionnaire': (index: number) => {
+				// 阅读理解适配
+				$qsa('.question-list')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			},
 			'zhs-gxk': (index: number) => {
 				$qsa('.answerCard_list ul li')[index]?.click();

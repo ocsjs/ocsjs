@@ -481,7 +481,7 @@ export const CXProject = Project.create({
 			configs: { notes: workNotes },
 			async oncomplete() {
 				if (location.href.includes('/work/view')) {
-					return $message.info('当前作业已提交、自动答题关闭');
+					return $message.success({ content: '当前作业已完成，脚本将不再运行。', duration: 0 });
 				}
 
 				// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
@@ -500,12 +500,13 @@ export const CXProject = Project.create({
 				['任务列表首页', '/page/active/stuActiveList'],
 				// 随堂练习域名一般为 mobilelearn.chaoxing.com
 				['随堂练习页面', '/page/quiz/stu/answerQuestion2'],
-				['随堂练习页面', 'page/quiz/stu/answerQuestion']
+				['随堂练习页面', 'page/quiz/stu/answerQuestion'],
+				['问卷答题', '/page/questionnaire']
 			],
 			namespace: 'cx.new.mobilelearn',
 			configs: { notes: workNotes },
 			async oncomplete() {
-				if (location.href.includes('/page/quiz/stu/answerQuestion2')) {
+				if (location.href.includes('/page/quiz/stu/')) {
 					await waitForElement('.left-question-list');
 					await $.sleep(1000);
 					// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
@@ -516,6 +517,16 @@ export const CXProject = Project.create({
 						workerProvider: (opts) => mobilelearn(opts)
 					});
 					return;
+				} else if (location.href.includes('/page/questionnaire')) {
+					await waitForElement('.question-list');
+					await $.sleep(1000);
+					// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
+					await ensureCxFontDecrypted();
+					CORSUtils.pinWorkPanel();
+					commonWork({
+						iframe_control: true,
+						workerProvider: (opts) => questionnaire(opts)
+					});
 				}
 
 				// 子 iframe 移除后无法自动关闭 msg 气泡消息，这里进入任务列表手动触发一次，移除搜题气泡
@@ -1630,6 +1641,116 @@ function mobilelearn(opts: CommonWorkOptions) {
 	return worker;
 }
 
+function questionnaire(opts: CommonWorkOptions) {
+	$message.info(`开始问卷调查`);
+
+	CommonProject.scripts.workResults.methods.init({
+		questionPositionSyncHandlerType: 'cx-questionnaire'
+	});
+
+	function titleText(el: HTMLElement): string {
+		const clone = el.cloneNode(true) as HTMLElement;
+		return extractTextWithImages(clone).text;
+	}
+
+	const redundanceWords = opts.redundanceWordsText.split('\n').filter(Boolean);
+	const titleTransform = (titles: (HTMLElement | null)[]) =>
+		titles
+			.filter((t) => t?.innerText)
+			.map((t) =>
+				t
+					? removeRedundantWords(StringUtils.of(titleText(t)).nowrap(' ').nospace().toString().trim(), redundanceWords)
+					: ''
+			)
+			.join(',');
+
+	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
+	/** 新建答题器 */
+	const worker = new OCSWorker({
+		root: '.question-item',
+		elements: {
+			titles: '.topic-txt',
+			options: '.optionContent, .textarea-box'
+		},
+		thread: opts.thread ?? 1,
+		answerSeparators: opts.answerSeparators.split(',').map((s) => s.trim()),
+		/** 默认搜题方法构造器 */
+		answerer: createCommonAnswerer({
+			titleTransform: (elements, ctx) => {
+				if (elements.titles) {
+					return titleTransform(elements.titles);
+				}
+				return '';
+			},
+			answererWrappers: opts.answererWrappers,
+			period: opts.period
+		}),
+
+		async work(ctx) {
+			const { elements, searchInfos } = ctx;
+			const typeInput = $qs<HTMLInputElement>(ctx.root, '.que-type');
+			const type = getQuestionType(parseInt(typeInput?.getAttribute('value') || '0'));
+
+			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
+				const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
+				return await resolver(searchInfos, elements.options as HTMLElement[], async (type, answer, option) => {
+					// 如果存在已经选择的选项
+					if (type === 'judgement' || type === 'single' || type === 'multiple') {
+						if (
+							option?.parentElement &&
+							!$qs<HTMLInputElement>(option.parentElement, 'input[name*="answer"]')?.checked
+						) {
+							option.click();
+							await $.sleep(500);
+						}
+					} else if (type === 'completion' && answer.trim()) {
+						const formatted = formatCompletionAnswer(answer);
+						const text = option?.querySelector('textarea');
+						const textareaFrame = option?.querySelector('iframe');
+						if (text) {
+							text.value = formatted;
+						}
+						if (textareaFrame?.contentDocument) {
+							textareaFrame.contentDocument.body.innerHTML = formatted;
+						}
+						if (option?.parentElement?.parentElement) {
+							/** 如果存在保存按钮则点击 */
+							$qs(option?.parentElement?.parentElement, '[onclick*=saveQuestion]')?.click();
+							await $.sleep(500);
+						}
+					}
+				});
+			}
+			return { finish: false };
+		},
+
+		/** 元素准备完毕后回调（仅一次）：填充全部题目，面板立即显示全部题目 */
+		async onResultsInit(_curr, _index, res) {
+			await CommonProject.scripts.workResults.methods.fillAll(
+				res.map((r, i) => simplifyWorkResult(r, titleTransform, i))
+			);
+		},
+
+		/** 完成答题后 */
+		async onResultsUpdate(current, index, res) {
+			await CommonProject.scripts.workResults.methods.update(index, simplifyWorkResult(current, titleTransform, index));
+		}
+	});
+
+	worker
+		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
+		.then(() => {
+			$message.info({ content: '随堂练习完成，请自行检查后保存或提交。', duration: 0 });
+			worker.emit('done');
+		})
+		.catch((err) => {
+			console.error(err);
+			$message.error('答题程序发生错误 : ' + err.message);
+		});
+
+	return worker;
+}
+
 /**
  * 加密文字识别（字形置换解密）
  *
@@ -2630,9 +2751,11 @@ const JobRunner = {
 						errorDiv?.innerText.includes(s)
 					)
 				) {
-					$console.error('检测到视频加载失败，即将跳过视频。');
-					$message.error('检测到视频加载失败，即将跳过视频。');
-					setTimeout(resolve, 3000);
+					$msgwc.error('检测到视频加载失败，即将跳过视频。');
+					setTimeout(() => {
+						clearInterval(reloadInterval);
+						resolve();
+					}, 3000);
 				}
 			}, 3000);
 
