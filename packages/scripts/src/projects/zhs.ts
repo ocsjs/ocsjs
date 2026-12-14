@@ -3175,9 +3175,7 @@ function smartExam(
 	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
 	const titleTransformWithImages = (titles: (HTMLElement | null)[]) => {
-		const results = titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
+		const results = titles.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
 		return {
 			text: results.map((r) => r.text).join(','),
 			images: results.flatMap((r) => r.images)
