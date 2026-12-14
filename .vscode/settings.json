@@ -25,7 +25,7 @@
 		"xmlhttp",
 		"zhihuishu"
 	],
-	"eslint.validate": ["javascript", "javascriptreact", "vue"],
+	"eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact", "vue"],
 	"editor.formatOnSave": true,
 	"editor.codeActionsOnSave": {
 		"source.fixAll.eslint": "explicit"

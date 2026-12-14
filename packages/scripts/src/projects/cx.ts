@@ -1277,7 +1277,7 @@ function workOrExam(
 
 	const elements: PrecomputedElements<any>[] = [];
 
-	$qsa('.questionLi').map((root) => {
+	$qsa('.questionLi').forEach((root) => {
 		const questionTypeInput = $qsa<HTMLInputElement>(
 			root,
 			type === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]'
@@ -1417,7 +1417,7 @@ function workOrExam(
 					if (
 						ans.filter(Boolean).length !== 0 &&
 						lineAnswerInput &&
-						ans.filter(Boolean).length == lineSelectBox.length
+						ans.filter(Boolean).length === lineSelectBox.length
 					) {
 						// 先将答案映射为第二组选项字母（支持图片占位符），全部可解析才执行选择
 						const resolved = ans.map((item) => resolveCxLineAnswer(elements.titles, secondGroupImages, item));
