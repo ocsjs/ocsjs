@@ -720,9 +720,11 @@ export const IcveMoocProject = Project.create({
 			oncomplete() {
 				$message.warn({ content: '自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡主。', duration: 0 });
 
-				// 回到第一题
+				// 答题卡按题型分组，排在最前面的题号可能不是 1。
 				const resetToBegin = () => {
-					document.querySelectorAll<HTMLElement>(`.list-box span`).item(0)?.click();
+					const numbers = Array.from(document.querySelectorAll<HTMLElement>('.list-box span'));
+					const first = numbers.find((el) => el.textContent?.trim() === '1');
+					(first ?? numbers[0])?.click();
 				};
 
 				commonWork({
