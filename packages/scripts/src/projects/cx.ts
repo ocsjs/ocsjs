@@ -1373,7 +1373,9 @@ function workOrExam(
 
 			const type = getQuestionType(
 				parseInt(
-					elements.type.find((t) => t.getAttribute('name')?.match(/answertype\d+/))?.getAttribute('value') || '-1'
+					elements.type
+						.find((t) => t.getAttribute('name')?.match(/answertype\d+/) || t.getAttribute('name')?.match(/type\d+/))
+						?.getAttribute('value') || '-1'
 				)
 			);
 			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
