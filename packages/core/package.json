@@ -38,7 +38,7 @@
 		"vite-plugin-banner": "^0.6.1"
 	},
 	"dependencies": {
-		"easy-us": "1.1.8",
+		"easy-us": "1.2.0",
 		"playwright-core": "^1.40.1",
 		"string-similarity": "^4.0.4"
 	}
