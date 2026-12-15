@@ -453,8 +453,18 @@ export const CXProject = Project.create({
 					const updateMediaState = () => {
 						// @ts-ignore
 						if (top.currentMedia) {
-							// @ts-ignore 倍速设置
-							top.currentMedia.playbackRate = parseFloat(this.cfg.playbackRate.toString());
+							const rate = parseFloat(this.cfg.playbackRate.toString());
+							// 倍速设置：仅当开启自动答题、视频受限且超过 2 倍速时跳过，
+							// 避免被平台判定为拖动进度导致进度重置（2 倍速及以下安全）
+							if (
+								rate <= 2 ||
+								this.cfg.videoQuizStrategy !== 'normal' ||
+								// @ts-ignore
+								!hasVideoSeekRestriction(top.currentMedia.ownerDocument as Document)
+							) {
+								// @ts-ignore
+								top.currentMedia.playbackRate = rate;
+							}
 							// @ts-ignore 音量设置
 							top.currentMedia.volume = this.cfg.volume;
 						}
@@ -2487,6 +2497,21 @@ function getVideoQuizSubmit(doc: Document) {
 	return undefined;
 }
 
+/**
+ * 检测“继续学习”按钮：弹题作答完成后平台会隐藏提交按钮并显示该按钮，
+ * 需要点击它弹窗才会关闭、视频才会继续播放。
+ */
+function getVideoQuizContinue(doc: Document) {
+	const continueBtn = doc.querySelector<HTMLElement>('#video .ans-videoquiz #videoquiz-continue');
+	if (
+		continueBtn?.getClientRects().length &&
+		continueBtn.ownerDocument.defaultView?.getComputedStyle(continueBtn).visibility === 'visible'
+	) {
+		return continueBtn;
+	}
+	return undefined;
+}
+
 async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurrent: () => boolean) {
 	const root = submit.closest<HTMLElement>('.ans-videoquiz');
 	if (!root) return;
@@ -2608,7 +2633,7 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 		inputs.every((input, index) => input.isConnected && input.checked === selected.has(options[index]))
 	) {
 		submit.click();
-		await handleVideoQuizResult(submit, isCurrent);
+		await handleVideoQuizResult(submit);
 	}
 }
 
@@ -2618,10 +2643,17 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
  * 平台弹窗提交后不会自动关闭：答对显示 spanHas，答错显示 spanNot，
  * 部分课程显示 spanNotBack（回答错误，需回看指定分钟数）。
  * 若不做收尾，playFunction 会因弹窗仍在而拒绝恢复播放，导致视频卡死。
- * 这里等待判分结果、点击“继续”关闭弹窗恢复播放，命中强制回看时提示用户。
+ * 这里等待判分结果、点击“继续学习”关闭弹窗恢复播放，命中强制回看时提示用户。
+ *
+ * 注意：提交后平台会隐藏 #videoquiz-submit（display:none），
+ * 因此不能复用依赖提交按钮可见性的 isCurrent 作为有效性判断，
+ * 否则判分等待与点击“继续学习”会被直接跳过，弹窗永远无法关闭。
+ * 这里改用弹窗根节点是否仍在文档中作为有效性判断。
  */
-async function handleVideoQuizResult(submit: HTMLElement, isCurrent: () => boolean) {
+async function handleVideoQuizResult(submit: HTMLElement) {
 	const doc = submit.ownerDocument;
+	const root = submit.closest('.ans-videoquiz');
+	const isAlive = () => (root ?? submit).isConnected;
 	const visible = (id: string) => {
 		const el = doc.getElementById(id);
 		return (
@@ -2634,7 +2666,7 @@ async function handleVideoQuizResult(submit: HTMLElement, isCurrent: () => boole
 	// 等待平台异步判分结果，最长 10 秒
 	const deadline = Date.now() + 10000;
 	let state: 'has' | 'not' | 'notBack' | '' = '';
-	while (Date.now() < deadline && isCurrent()) {
+	while (Date.now() < deadline && isAlive()) {
 		if (visible('spanNotBack')) {
 			state = 'notBack';
 			break;
@@ -2658,12 +2690,22 @@ async function handleVideoQuizResult(submit: HTMLElement, isCurrent: () => boole
 		$msgwc.warn('视频题回答错误，平台要求回看后重试，请手动观看对应片段。');
 	}
 
-	// 点击“继续”关闭弹窗以恢复视频播放（答对答错都需关闭）
+	// 点击“继续学习”关闭弹窗以恢复视频播放（答对答错都需关闭）
 	const continueBtn = doc.getElementById('videoquiz-continue');
-	if (isCurrent() && continueBtn && visible('videoquiz-continue')) {
+	if (isAlive() && continueBtn && visible('videoquiz-continue')) {
 		continueBtn.click();
 		await $.sleep(1000);
 	}
+}
+
+/**
+ * 检测视频是否被教师设置“未完成任务点前无法拖动或定位进度”的限制。
+ * 该提示元素（.toolTipBox1）在受限视频的页面中始终存在于 DOM（默认 display:none），
+ * 高倍速播放会被平台误判为拖动进度并触发进度重置，因此据此跳过倍速设置。
+ */
+function hasVideoSeekRestriction(doc: Document) {
+	const tip = doc.querySelector<HTMLElement>('.toolTipBox1');
+	return !!tip?.textContent?.includes('未完成任务点前无法拖动或定位进度');
 }
 
 /**
@@ -2692,6 +2734,20 @@ const JobRunner = {
 			$console.error('视频检测不到，请尝试刷新或者手动切换下一章。');
 			return;
 		}
+
+		// 检测平台限制：教师设置“未完成任务点前无法拖动或定位进度”时，
+		// 超过 2 倍速会被判定为拖动进度导致进度重置（2 倍速及以下安全），因此跳过倍速设置。
+		// 仅在开启视频内题目自动答题时才检测（未开启时页面不会出现 .toolTipBox1 提示元素）。
+		const seekRestricted = setting.videoQuizStrategy === 'normal' && hasVideoSeekRestriction(doc);
+		if (seekRestricted && playbackRate > 2) {
+			$msgwc.warn(
+				'检测到该视频教师已设置限制：未完成任务点前无法拖动或定位进度。超过 2 倍速会被判定为拖动进度并重置进度，本次播放将跳过倍速设置。'
+			);
+		}
+		const applyPlaybackRate = () => {
+			// 受限视频仅在超过 2 倍速时才跳过（2 倍速及以下不会触发平台判定）
+			if (!seekRestricted || playbackRate <= 2) media.playbackRate = playbackRate;
+		};
 
 		state.study.videojs = videojs;
 		// @ts-ignore
@@ -2738,14 +2794,18 @@ const JobRunner = {
 		if (setting.videoQuizStrategy === 'normal') {
 			quizInterval = setInterval(async () => {
 				const submit = getVideoQuizSubmit(doc);
-				if (
-					!active ||
-					!media.isConnected ||
-					searching ||
-					!submit ||
-					submit.matches(':disabled, [aria-disabled="true"]')
-				)
+				if (!active || !media.isConnected || searching) return;
+				if (!submit) {
+					// 提交按钮不可见但“继续学习”可见：弹题已作答（含进入页面时即处于已答状态）
+					// 而弹窗未关闭的情况，自动点击“继续学习”关闭弹窗恢复播放
+					const continueBtn = getVideoQuizContinue(doc);
+					if (continueBtn) {
+						continueBtn.click();
+						$msgwc.info('检测到已作答的视频题弹窗，已自动点击“继续学习”。');
+					}
 					return;
+				}
+				if (submit.matches(':disabled, [aria-disabled="true"]')) return;
 				const isCurrent = () => active && media.isConnected && getVideoQuizSubmit(doc) === submit;
 				searching = true;
 				try {
@@ -2783,7 +2843,7 @@ const JobRunner = {
 					await $.sleep(1000);
 					if (setting.videoQuizStrategy === 'normal' && getVideoQuizSubmit(doc)) return;
 					media.play();
-					media.playbackRate = playbackRate;
+					applyPlaybackRate();
 				}
 			};
 
@@ -2806,7 +2866,7 @@ const JobRunner = {
 			setTimeout(() => {
 				playMedia(() => media.play())
 					.then(() => {
-						media.playbackRate = playbackRate;
+						applyPlaybackRate();
 					})
 					.catch(reject);
 			}, 200);
