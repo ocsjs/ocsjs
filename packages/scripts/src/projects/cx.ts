@@ -1304,7 +1304,14 @@ function workOrExam(
 				root,
 				[
 					':scope > h3',
-					':scope > div:not(.stem_answer,.mark_answer,.readComprehensionQues)',
+					`:scope > div:not(${[
+						'.stem_answer',
+						'.mark_answer',
+						// 排除阅读理解选项区域
+						'.readComprehensionQues',
+						// 排除完形填空选项区域，下方手动并入
+						'.clozeTextQues'
+					].join(', ')})`,
 					':scope > p',
 					'.line_wid_half.fl,.line_wid_half.fr'
 				].join(',')
@@ -1336,8 +1343,20 @@ function workOrExam(
 			elements.push({
 				root,
 				type: questionTypeInput,
-				titles,
-				options: $qsa(root, '.filling_answer')
+				titles: [
+					...titles,
+					// 手动构建防止格式错乱
+					...$qsa(root, '.filling_answer').map((option, i) =>
+						h(
+							'span',
+							`(${i + 1}) \n${$qsa(option, '.stem_answer > div[qtype]')
+								.map((o) => `${o.innerText || ''}`)
+								.filter(Boolean)
+								.join(' , ')}`
+						)
+					)
+				],
+				options: [] // 将选项并入题目中 $qsa(root, '.filling_answer')
 			});
 		} else {
 			elements.push({
@@ -1452,12 +1471,8 @@ function workOrExam(
 			}
 			// 完形填空
 			else if (type && type === 'fill') {
-				return readerAndFillHandle(searchInfos, elements.options || []);
+				return readerAndFillHandle(searchInfos, $qsa(ctx.root, '.filling_answer') || []);
 			}
-			// // 阅读理解
-			// else if (type && type === 'reader') {
-			// 	return readerAndFillHandle(searchInfos, elements.reading);
-			// }
 
 			return { finish: false };
 		},
@@ -3556,7 +3571,7 @@ export function waitForQuestionResources(doc: Document, timeout = 60 * 1000): Pr
 	]);
 }
 
-/** 阅读理解和完形填空的共同处理器 */
+/** 完形填空处理器 */
 async function readerAndFillHandle(searchInfos: SearchInformation[], list: (HTMLElement | null)[]) {
 	for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
 		let ans = answers;
@@ -3568,9 +3583,10 @@ async function readerAndFillHandle(searchInfos: SearchInformation[], list: (HTML
 		if (ans.filter(Boolean).length !== 0 && list.length !== 0) {
 			for (let index = 0; index < ans.length; index++) {
 				const item = list[index];
-				if (item) {
+				const order = getOrderByChar(ans[index]);
+				if (item && order !== -1) {
 					/** 获取每个小题中的准确答案选项 并点击 */
-					$qs(item, `span.saveSingleSelect[data="${ans[index]}"]`)?.click();
+					$qsa(item, `.stem_answer > div`)[order]?.click();
 					await $.sleep(200);
 				}
 			}
