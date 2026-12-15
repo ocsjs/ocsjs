@@ -2529,7 +2529,6 @@ export const ZHSProject = Project.create({
 				this.onhistorychanged?.('pushed');
 			},
 			async onhistorychanged(type) {
-				$message.info('onhistorychange ' + type);
 				if (type !== 'pushed') return;
 				// 迁移旧命名空间下的用户配置到统一的 zhs.work 命名空间（幂等，可安全重复调用）
 				migrateZhsWorkConfigs();
@@ -3594,7 +3593,7 @@ function hikeHomework(
 			// 具体查询到 markdown-latex-container 类元素，防止 question-content 出现 understand-box 等问号图标，导致搜题出现图片题
 			titles: '.qeustion-content .markdown-latex-container, .combination-content ',
 			// 具体查询到 markdown-latex-container 类元素，防止 option-content 出现 lou 等漏题图标，导致搜题出现图片题
-			options: '.option-item .markdown-latex-container, .vditor-content'
+			options: '.option-item .markdown-latex-container, .vditor-content, .polymas-editor-container-component'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
@@ -3623,6 +3622,8 @@ function hikeHomework(
 					return 'judgement';
 				} else if (type?.includes('问答')) {
 					return 'completion';
+				} else if (type?.includes('填空')) {
+					return 'completion';
 				} else {
 					return undefined;
 				}
@@ -3637,8 +3638,20 @@ function hikeHomework(
 					}
 					await $.sleep(200);
 				} else if (type === 'completion') {
-					const textarea = option.querySelector('.vditor-reset');
-					if (textarea) textarea.innerHTML = `<p data-block="0">${answer.trim()}</p>`;
+					const tiptap = $qs(option, '.tiptap');
+					const vditor = $qs(option, '.vditor-reset');
+					if (tiptap) {
+						if (remotePage) {
+							await remotePage.click(option);
+							await remotePage['keyboard.type'](answer.trim(), { delay: 10 });
+							tiptap.blur();
+						} else {
+							tiptap.innerHTML = `<p>${answer.trim()}</p>`;
+						}
+						await $.sleep(1000);
+					} else if (vditor) {
+						vditor.innerHTML = `<p data-block="0">${answer.trim()}</p>`;
+					}
 				}
 			}
 		},
