@@ -54,7 +54,9 @@ const infos = GM_info;
 			renderScript: RenderScript,
 			styles: [STYLE],
 			defaultPanelName: CommonProject.scripts.guide.namespace,
-			title: `${logoSvg} OCS <span style="font-size: 12px; color: #969696;">v${infos.script.version}</span>`
+			title: `${logoSvg} OCS <span style="font-size: 12px; color: #969696;">v${infos.script.version}</span>`,
+			edgeIcon: logoSvg,
+			edgeIconVersion: infos.script.version
 		},
 		updatePage: 'https://docs.ocsjs.com/docs/update'
 	});

@@ -1168,6 +1168,310 @@ message-element.message-viewport-top {
     opacity: 1;
   }
 }
+/** ======================== 仿桌面软件布局（desktopLayout） ======================== */
+/** 完全还原 win11 Electron 桌面应用外观（VS Code 风格）：
+    白色窗口 + 32px 标题栏 + 46px 矩形窗口控制按钮 + 28px 菜单行 + 黑框白底原生菜单下拉框。
+    窗口控制动画（desktop-anim-*）由库内联注入保证功能可用，此处仅维护视觉皮肤。
+    未引入本样式表（自定义主题）时布局开关仍可切换，但无桌面皮肤效果。 */
+container-element.desktop-layout {
+  /** win11 窗口：白底、8px 圆角、细边框与柔和投影 */
+  background-color: #ffffff;
+  color: #1f1f1f;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  /** 不在容器层 overflow: hidden，避免裁剪超出窗口边界的菜单下拉框；顶部圆角裁剪移至标题栏 */
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+  line-height: 1.5;
+  letter-spacing: normal;
+  /** 第一行：标题栏（32px，win11 系统铬灰色底，与白底菜单行形成层次） */
+  /** 窗口控制按钮（traffic light） */
+  /** 第二行：菜单栏（28px，白底，底部 1px 分隔线，直角菜单项） */
+  /** win11 风格：右侧 46x32 矩形窗口控制按钮（直角，悬停浅灰，关闭悬停红色） */
+  /** macOS 风格：左侧圆形红绿灯，悬浮显示控制符号 */
+}
+container-element.desktop-layout .desktop-title-bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 32px;
+  user-select: none;
+  background: #ececec;
+  box-sizing: border-box;
+  /** 标题栏内无下拉框，可安全裁剪：让矩形窗口控制按钮贴合窗口顶部圆角 */
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  overflow: hidden;
+}
+container-element.desktop-layout .desktop-title-bar .profile {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-right: 0;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: normal;
+  color: #1f1f1f;
+  letter-spacing: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+container-element.desktop-layout .traffic-lights {
+  display: flex;
+  align-items: center;
+}
+container-element.desktop-layout .traffic-light {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  box-sizing: border-box;
+  color: #1f1f1f;
+}
+container-element.desktop-layout .traffic-light .tl-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+container-element.desktop-layout .header-menu-bar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-top-left-radius: 0px;
+  border-top-right-radius: 0px;
+  /** 菜单项：12px 文本，直角（Electron/Chromium 菜单栏按钮为直角高亮） */
+  /** 悬浮菜单项（含菜单展开期间，content 是 dropdown 子元素可保持 :hover） */
+  /** 当前面板所属菜单：常驻弱高亮（并清除通用布局 tabs-lift 的圆角弧线与白色阴影带） */
+  /** Electron(Chromium) 菜单下拉框：黑框白底、直角、左侧勾选槽、即时弹出无动画 */
+}
+container-element.desktop-layout .header-menu-bar .dropdown-trigger-element {
+  margin: 2px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 20px;
+  color: #1f1f1f;
+  transition: none;
+}
+container-element.desktop-layout .header-menu-bar .dropdown:hover .dropdown-trigger-element {
+  background: rgba(0, 0, 0, 0.08);
+  color: #1f1f1f;
+}
+container-element.desktop-layout .header-menu-bar .dropdown.active .dropdown-trigger-element {
+  background: rgba(0, 0, 0, 0.05);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: #1f1f1f;
+  padding: 2px 12px;
+}
+container-element.desktop-layout .header-menu-bar .dropdown.active .dropdown-trigger-element::before {
+  content: none;
+}
+container-element.desktop-layout .header-menu-bar .dropdown-content {
+  background: #ffffff;
+  border: 1px solid #000000;
+  border-radius: 0;
+  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.28);
+  padding: 2px 0;
+  min-width: 180px;
+  transition: none;
+  transform: none;
+  /**
+			 * 菜单项 hover：Electron 官方默认高亮色（Menu.setHighlightColors 默认值）
+			 * light: { background: '#0067c0', foreground: '#ffffff' }
+			 */
+  /** 当前面板项：加粗 + 左侧勾选标记（原生菜单选中项） */
+  /** 选中项 hover：蓝底白字，勾选标记同步反白 */
+}
+container-element.desktop-layout .header-menu-bar .dropdown-content.show {
+  transform: none;
+}
+container-element.desktop-layout .header-menu-bar .dropdown-content .dropdown-option {
+  position: relative;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: normal;
+  color: #1f1f1f;
+  white-space: nowrap;
+  cursor: default;
+  transition: none;
+}
+container-element.desktop-layout .header-menu-bar .dropdown-content .dropdown-option:hover {
+  background: #0067c0;
+  color: #ffffff;
+}
+container-element.desktop-layout .header-menu-bar .dropdown-content .dropdown-option.active {
+  background: #0066c036;
+  font-weight: bold;
+}
+container-element.desktop-layout .header-menu-bar .dropdown-content .dropdown-option.active:hover {
+  background: #0067c0;
+  color: #ffffff;
+}
+container-element.desktop-layout:not(.desktop-mac-layout) .traffic-lights {
+  margin-left: auto;
+  height: 100%;
+}
+container-element.desktop-layout:not(.desktop-mac-layout) .traffic-light {
+  width: 46px;
+  height: 100%;
+}
+container-element.desktop-layout:not(.desktop-mac-layout) .traffic-light:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+container-element.desktop-layout:not(.desktop-mac-layout) .traffic-light:active {
+  background: rgba(0, 0, 0, 0.12);
+}
+container-element.desktop-layout:not(.desktop-mac-layout) .traffic-light.tl-close:hover {
+  background: #e81123;
+  color: #ffffff;
+}
+container-element.desktop-layout:not(.desktop-mac-layout) .traffic-light.tl-close:active {
+  background: #f1707a;
+  color: #ffffff;
+}
+container-element.desktop-layout.desktop-mac-layout .desktop-title-bar .profile {
+  justify-content: center;
+  text-align: center;
+}
+container-element.desktop-layout.desktop-mac-layout .traffic-lights {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  gap: 8px;
+}
+container-element.desktop-layout.desktop-mac-layout .traffic-lights:hover .tl-symbol {
+  opacity: 1;
+}
+container-element.desktop-layout.desktop-mac-layout .traffic-light {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+container-element.desktop-layout.desktop-mac-layout .traffic-light.tl-close {
+  background: #ff5f57;
+}
+container-element.desktop-layout.desktop-mac-layout .traffic-light.tl-minimize {
+  background: #febc2e;
+}
+container-element.desktop-layout.desktop-mac-layout .traffic-light.tl-maximize {
+  background: #28c840;
+}
+container-element.desktop-layout.desktop-mac-layout .traffic-light .tl-symbol {
+  opacity: 0;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 14px;
+  color: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+/** ======================== 边缘吸附最小化图标模式（edgeMinimize） ======================== */
+/** 窗口最小化且面板中心点位于视口左右吸附范围内时，收缩为屏幕边缘的吸附图标。 */
+container-element .edge-minimize-icon {
+  display: none;
+}
+container-element.edge-minimize {
+  min-width: unset;
+  width: 64px;
+  /** 吸附状态下气泡消息显示在图标上方，并与图标左对齐
+	    （message-container 默认居中于面板，且 overflow 裁剪会导致其不可见） */
+}
+container-element.edge-minimize header-element {
+  display: none;
+}
+container-element.edge-minimize .message-container {
+  left: 0;
+  transform: none;
+}
+container-element.edge-minimize .edge-minimize-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 64px;
+  height: 64px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  /** 未提供自定义图标内容时的默认圆点 */
+}
+container-element.edge-minimize .edge-minimize-icon svg {
+  width: 42px;
+  height: 42px;
+}
+container-element.edge-minimize .edge-minimize-icon .edge-minimize-dot {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #2b67ff;
+}
+container-element.edge-minimize .edge-minimize-icon .edge-minimize-version {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 1;
+  color: black;
+  white-space: nowrap;
+}
+container-element.edge-minimize.edge-left {
+  border-radius: 0 12px 12px 0;
+}
+container-element.edge-minimize.edge-right {
+  border-radius: 12px 0 0 12px;
+}
+/** 吸附过渡动画（仅在程序化吸附时临时添加） */
+container-element.edge-snapping {
+  transition: left 0.2s ease, top 0.2s ease;
+}
+/** 边缘拖放高亮区域（拖动最小化窗口进入吸附范围时显示） */
+.edge-drop-zone {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 100px;
+  z-index: 99998;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.edge-drop-zone .edge-drop-zone-tip {
+  writing-mode: vertical-rl;
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 6px;
+  color: rgba(43, 103, 255, 0.9);
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+  user-select: none;
+}
+.edge-drop-zone.show {
+  opacity: 1;
+}
+.edge-drop-zone.zone-left {
+  left: 0;
+  background: linear-gradient(to right, rgba(43, 103, 255, 0.25), transparent);
+  border-right: 2px solid rgba(43, 103, 255, 0.6);
+}
+.edge-drop-zone.zone-right {
+  right: 0;
+  background: linear-gradient(to left, rgba(43, 103, 255, 0.25), transparent);
+  border-left: 2px solid rgba(43, 103, 255, 0.6);
+}
 /** OCS 自定义样式 */
 /**
  * OCS 自定义样式（已从 easy-us 样式中隔离）
@@ -1820,93 +2124,6 @@ search-infos-element .error {
   100% {
     opacity: 0;
   }
-}
-/** ===== 边缘最小化图标模式 ===== */
-container-element .edge-minimize-icon {
-  display: none;
-}
-container-element.edge-minimize {
-  min-width: unset;
-  width: 64px;
-}
-container-element.edge-minimize header-element {
-  display: none;
-}
-container-element.edge-minimize .message-container {
-  left: 0;
-  transform: none;
-}
-container-element.edge-minimize .edge-minimize-icon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 64px;
-  height: 64px;
-  cursor: pointer;
-  user-select: none;
-}
-container-element.edge-minimize .edge-minimize-icon svg {
-  width: 42px;
-  height: 42px;
-}
-container-element.edge-minimize .edge-minimize-icon .edge-minimize-version {
-  margin-top: 4px;
-  font-size: 11px;
-  font-weight: bold;
-  line-height: 1;
-  color: black;
-  white-space: nowrap;
-}
-container-element.edge-minimize.edge-left {
-  border-radius: 0 12px 12px 0;
-}
-container-element.edge-minimize.edge-right {
-  border-radius: 12px 0 0 12px;
-}
-/** ===== 吸附过渡动画（仅在程序化吸附时临时添加） ===== */
-container-element.edge-snapping {
-  transition: left 0.2s ease, top 0.2s ease;
-}
-/** ===== 边缘拖放高亮区域 ===== */
-.edge-drop-zone {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  width: 100px;
-  z-index: 99998;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.edge-drop-zone .edge-drop-zone-tip {
-  writing-mode: vertical-rl;
-  font-size: 20px;
-  font-weight: bold;
-  letter-spacing: 6px;
-  color: rgba(43, 103, 255, 0.9);
-  text-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
-  user-select: none;
-}
-.edge-drop-zone.show {
-  opacity: 1;
-}
-.edge-drop-zone.zone-left {
-  left: 0;
-  background: linear-gradient(to right, rgba(43, 103, 255, 0.25), transparent);
-  border-right: 2px solid rgba(43, 103, 255, 0.6);
-}
-.edge-drop-zone.zone-right {
-  right: 0;
-  background: linear-gradient(to left, rgba(43, 103, 255, 0.25), transparent);
-  border-left: 2px solid rgba(43, 103, 255, 0.6);
-}
-container-element .edge-minimize-icon {
-  touch-action: none;
 }
 header-element .profile {
   gap: 8px;

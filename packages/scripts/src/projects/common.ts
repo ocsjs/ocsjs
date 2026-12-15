@@ -28,7 +28,6 @@ import {
 } from '../utils/answerer-device-flow';
 import type { DeviceCodeInfo } from '../utils/answerer-device-flow';
 import { confirmRiskyAnswerWrappers } from '../utils/answer-wrapper-security';
-import { initEdgeMinimize } from '../utils/edge-minimize';
 import {
 	createAnswererWrapperSection,
 	createSteps,
@@ -1831,18 +1830,6 @@ export const CommonProject = Project.create({
 						content
 					])
 				);
-			}
-		}),
-		edgeMinimize: new Script({
-			name: '边缘最小化图标模式',
-			matches: [['所有页面', /.*/]],
-			hideInPanel: true,
-			// onactive 立即检测吸附状态，避免刷新后吸附激活过慢
-			onactive() {
-				if (self !== top) {
-					return;
-				}
-				initEdgeMinimize();
 			}
 		}),
 		hack: new Script({

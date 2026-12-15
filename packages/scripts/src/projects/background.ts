@@ -24,7 +24,6 @@ import { CommonProject } from './common';
 import { CXProject, definedProjects, ICourseProject, IcveMoocProject, ZHSProject, ZJYProject } from '..';
 import { RenderScript } from '../render';
 import { SearchInfosElement } from '../elements/search.infos';
-import { $render } from '../utils/render';
 import { $modalq } from '../utils/modal-queue';
 
 const state = {
@@ -1130,7 +1129,7 @@ export const BackgroundProject = Project.create({
 			oncomplete() {
 				// 将面板移动至左侧顶部，防止挡住软件登录
 				if ($.isInTopWindow()) {
-					$render.moveToEdge();
+					RenderScript.methods.minimizeToEdge();
 				}
 			}
 		}),

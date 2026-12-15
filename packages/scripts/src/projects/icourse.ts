@@ -16,7 +16,7 @@ import { waitForElement, waitForMedia, waitFor } from '../utils/study';
 import { playbackRate, volume } from '../utils/configs';
 import { readSpeed, discussionStrategy, enableChapterTest, icourseStudyCenterConfigs } from '../utils/icourse.configs';
 import { migrateIcourseStudyConfigs, icourseStudyNamespace } from '../utils/config-migrate';
-import { $render } from '../utils/render';
+import { RenderScript } from '../render';
 
 const state = {
 	currentMedia: undefined as HTMLMediaElement | undefined,
@@ -156,7 +156,7 @@ export const ICourseProject = Project.create({
 						}
 
 						// 移动窗口到边缘
-						$render.moveToEdge();
+						RenderScript.methods.minimizeToEdge();
 
 						/**
 						 * 处理视频弹窗题目
@@ -385,7 +385,7 @@ export const ICourseProject = Project.create({
 						}
 
 						// 移动窗口到边缘
-						$render.moveToEdge();
+						RenderScript.methods.minimizeToEdge();
 
 						const getCurrentChapter = () =>
 							$qsa('header > div.flex.flex-wrap.items-center.gap-3 button.rounded-\\[8px\\]')[0];

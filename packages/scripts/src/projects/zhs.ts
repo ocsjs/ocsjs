@@ -32,7 +32,7 @@ import { createSteps } from '../utils/ui';
 import { $console, BackgroundProject } from './background';
 import { waitForMedia, waitForElement, waitFor } from '../utils/study';
 import { $playwright } from '../utils/app';
-import { $render } from '../utils/render';
+import { RenderScript } from '../render';
 import { $modalq, ModalHandle } from '../utils/modal-queue';
 
 const state = {
@@ -220,7 +220,7 @@ class StudyVideoH5 implements ZHSProcessor {
 							if (options.length !== 0) {
 								await waitForCaptcha();
 								// 最小化脚本窗口
-								$render.moveToEdge();
+								RenderScript.methods.minimizeToEdge();
 								// 随机选
 								const random = Math.floor(Math.random() * options.length);
 								await $.sleep(1000);
@@ -427,7 +427,7 @@ class StudyPlusH5 extends StudyVideoH5 implements ZHSProcessor {
 				if (options.length !== 0) {
 					await waitForCaptcha();
 					// 最小化脚本窗口
-					$render.moveToEdge();
+					RenderScript.methods.minimizeToEdge();
 					// 随机选
 					const random = Math.floor(Math.random() * options.length);
 					await $.sleep(1000);
@@ -1093,7 +1093,7 @@ export const ZHSProject = Project.create({
 
 								await $.sleep(3000);
 								// 最小化脚本窗口
-								$render.moveToEdge();
+								RenderScript.methods.minimizeToEdge();
 								// 点击侧边栏任务
 								if (remotePage) {
 									if (type === '新共享课') {
@@ -1182,7 +1182,7 @@ export const ZHSProject = Project.create({
 							const workInfo = await getWorkInfo(remotePage);
 
 							// 移动到边缘
-							$render.moveToEdge();
+							RenderScript.methods.minimizeToEdge();
 							BackgroundProject.scripts.render.methods.normal();
 							// 固定脚本
 							BackgroundProject.scripts.render.methods.pin(this);
@@ -1534,7 +1534,7 @@ export const ZHSProject = Project.create({
 								return $playwright.showError();
 							}
 							// 移动到左上角
-							$render.moveToEdge();
+							RenderScript.methods.minimizeToEdge();
 							$message.warn({ content: '答题完毕之前请勿操作页面！', duration: 0 });
 						}
 
