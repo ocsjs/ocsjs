@@ -1,5 +1,24 @@
 # Changelog
 
+## [5.10.3](https://github.com/ocsjs/ocsjs/compare/5.10.2...5.10.3) (2026-12-15)
+
+
+### 🐛 问题修复
+
+* 修复超星作业考试中完形填空无法填写的BUG ([be80792](https://github.com/ocsjs/ocsjs/commit/be80792ffeaf991e5dba68c0bdc92fb235c96c43))
+* 修复超星手动提交导致的 iframe.noSubmit 报错 ([ef02f10](https://github.com/ocsjs/ocsjs/commit/ef02f101f7caf1c6b539edb5eb40ac3a8b3790cc))
+
+
+### ⚡ 优化改进
+
+* 修复超星文件资源加载提示一直不消失的BUG ([fc6217e](https://github.com/ocsjs/ocsjs/commit/fc6217ebd90540bc31296fb6dc4fb019d775bbf4))
+* 更新easy-us为1.2.0 ([8665621](https://github.com/ocsjs/ocsjs/commit/86656219babfef1569cdf863d1c154236fccfa74))
+
+
+### ♻️ 代码重构
+
+* **scripts:** 边缘吸附最小化迁移至 easy-us 内置实现 ([dd750cd](https://github.com/ocsjs/ocsjs/commit/dd750cdc4f822cb94dab140b0a4dfd3b6c7b56a1))
+
 ## [5.10.2](https://github.com/ocsjs/ocsjs/compare/5.10.1...5.10.2) (2026-12-14)
 
 
