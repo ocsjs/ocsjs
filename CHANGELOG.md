@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.10.4](https://github.com/ocsjs/ocsjs/compare/5.10.3...5.10.4) (2026-12-15)
+
+
+### 🐛 问题修复
+
+* 修复智慧树AI教学中心填空题无法填写的BUG ([4f3cf05](https://github.com/ocsjs/ocsjs/commit/4f3cf0509129775c3cec1b4193d72526e6fd9946))
+* 修复超星最新章节测试新/旧两个填空题冲突、无法填写问题 ([854236c](https://github.com/ocsjs/ocsjs/commit/854236cf6d0ceafcb80e9120821dca4a8f22f7e4))
+
+
+### ⚡ 优化改进
+
+* 优化超星视频内题目答题后无法继续学习，以及视频倍速回退提示 ([188e378](https://github.com/ocsjs/ocsjs/commit/188e378f2dd82d738006dbb82a7fd201008f7558))
+
 ## [5.10.3](https://github.com/ocsjs/ocsjs/compare/5.10.2...5.10.3) (2026-12-15)
 
 
