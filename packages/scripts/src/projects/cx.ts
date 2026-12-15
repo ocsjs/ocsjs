@@ -2870,11 +2870,10 @@ const JobRunner = {
 		const resourceWaitTimeout = (CommonProject.scripts.settings.cfg.resourceWaitTimeout || 60) * 1000;
 		// 资源较多时提示用户等待时间
 		const resourceCount = countQuestionResources(frameWindow!.document);
-		let resourceWaitMessage: MessageElement | undefined;
-		if (resourceCount >= 2) {
-			resourceWaitMessage = $message.info({
+		if (resourceCount > 2) {
+			$msgwc.info({
 				content: `检测到 ${resourceCount} 个文件资源，正在等待加载（最长 ${resourceWaitTimeout / 1000} 秒）...`,
-				duration: 0
+				duration: 5
 			});
 		}
 		try {
@@ -2884,8 +2883,6 @@ const JobRunner = {
 			$console.error(msg);
 			$message.error({ content: msg, duration: 0 });
 			return;
-		} finally {
-			resourceWaitMessage?.remove();
 		}
 
 		// 章节测试未使用 commonWork，这里手动触发状态更新
