@@ -3289,7 +3289,7 @@ const JobRunner = {
 						// @ts-ignore 禁止弹窗
 						frameWindow.alert = () => {};
 						// @ts-ignore 暂时保存
-						frameWindow.noSubmit();
+						if (frameWindow.noSubmit) frameWindow.noSubmit();
 					}
 				}
 			});
