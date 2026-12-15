@@ -2956,12 +2956,19 @@ const JobRunner = {
 			const type =
 				getQuestionType(parseInt($qs<HTMLInputElement>(root, 'input[id^="answertype"]')?.value || '0')) || 'unknown';
 
+			const completion_selectors: string[] = [];
+			if ($qs(root, '.blankItemDiv')) {
+				completion_selectors.push('ul .InpDIV');
+			} else {
+				completion_selectors.push(...['ul li textarea', 'ul textarea']);
+			}
+
 			// elements 改版真正受益，可动态添加额外题目，无需写死题目数组。
 			// 阅读理解模式下追加多个 题目 + 小题
 			if (type === 'reader') {
 				$qsa(root, '.readCompreHensionItem').forEach((item) => {
 					// 小题选项
-					const options = $qsa(item, ['ul li .after', 'ul .InpDIV', 'ul li label:not(.before)'].join(', '));
+					const options = $qsa(item, ['ul li .after', ...completion_selectors, 'ul li label:not(.before)'].join(', '));
 					// 小题类型，直接复用单选填空等
 					const typeInputs = $qsa(item, 'input[name="readCompreHension-childType"]');
 					elements.push({
@@ -2974,17 +2981,8 @@ const JobRunner = {
 					});
 				});
 			} else {
-				/**
-				 * 兼容各种选项
-				 *
-				 * ul li .after 单选多选
-				 * ul li label:not(.after) 判断题
-				 * ul li textarea 填空题
-				 */
-				const options = $qsa(
-					root,
-					['ul li .after', 'ul li textarea', 'ul textarea', 'ul .InpDIV', 'ul li label:not(.before)'].join(', ')
-				);
+				const options = $qsa(root, ['ul li .after', ...completion_selectors, 'ul li label:not(.before)'].join(', '));
+
 				const typeInputs = $qsa<HTMLInputElement>(root, 'input[id^="answertype"]');
 
 				elements.push({
@@ -3016,8 +3014,6 @@ const JobRunner = {
 				});
 			}
 		});
-
-		console.log('elements', elements);
 
 		/** 新建答题器 */
 		const worker = new OCSWorker({
