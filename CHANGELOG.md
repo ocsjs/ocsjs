@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.10.5](https://github.com/ocsjs/ocsjs/compare/5.10.4...5.10.5) (2026-12-15)
+
+
+### 🐛 问题修复
+
+* 修复窗口图标边缘吸附问题 ([139f903](https://github.com/ocsjs/ocsjs/commit/139f903dff71829afab1e271fc7bbe0b84b2d998))
+
 ## [5.10.4](https://github.com/ocsjs/ocsjs/compare/5.10.3...5.10.4) (2026-12-15)
 
 
