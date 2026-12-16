@@ -5,6 +5,7 @@ import {
 	commonWork,
 	createCommonAnswerer,
 	dynamicWorkTips,
+	simplifyWorkResult,
 	updateDynamicResult
 } from '../utils/work';
 import { playbackRate, restudy, volume } from '../utils/configs';
@@ -947,10 +948,11 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 
 function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
 	$message.info('开始作业');
-	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
-
-	console.log({ answererWrappers, period, thread });
+	const panel = CommonProject.scripts.workResults;
+	panel.methods.init({ dynamic: true });
+	panel.cfg.currentResultIndex = 0;
+	const positions = new WeakMap<object, number>();
+	let nextPosition = 0;
 
 	const titleTransform = (titles: (HTMLElement | undefined)[]): { text: string; images: string[] } => {
 		const images: string[] = [];
@@ -1045,17 +1047,25 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			console.log('elements', elements);
 		},
 
-		/**
-		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
-		 * 所以只能根据自定义的状态进行搜索结果的显示。
-		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
+		// 逐题加载时，按卷面题号固定结果位置，同一题的状态更新共享该位置。
 		onQuestionDetected(currentResult) {
-			updateDynamicResult(currentResult, titleText);
+			const number = currentResult.ctx?.root
+				.querySelector('[class*="-title-num"]')
+				?.textContent?.trim()
+				.match(/^\d+/)?.[0];
+			const active = document.querySelector('.list-box span.dqtm-active')?.textContent?.trim();
+			const n = Number(number || active);
+			const count = document.querySelectorAll('.list-box span').length;
+			const resultIndex = Number.isSafeInteger(n) && n > 0 && n <= count ? n - 1 : nextPosition;
+			positions.set(currentResult, resultIndex);
+			nextPosition = resultIndex + 1;
+			panel.cfg.currentResultIndex = resultIndex;
+			return panel.methods.update(resultIndex, simplifyWorkResult(currentResult, titleText));
 		},
-		onResultsUpdate(currentResult) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(currentResult, titleText);
+		async onResultsUpdate(currentResult): Promise<void> {
+			const resultIndex = positions.get(currentResult);
+			if (worker.isClose || resultIndex === undefined) return;
+			return panel.methods.update(resultIndex, simplifyWorkResult(currentResult, titleText));
 		}
 	});
 
@@ -1075,10 +1085,11 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			}
 		}
 
+		if (worker.isClose) return;
 		$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 		worker.emit('done');
 		// 搜索完成后才会同步答案与题目的显示，防止题目错乱
-		CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = 'icve';
+		panel.cfg.questionPositionSyncHandlerType = 'icve-ai';
 	})();
 
 	dynamicWorkTips(worker);

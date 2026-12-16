@@ -162,6 +162,10 @@ const state = {
 			'zhs-hike': (index: number) => {
 				document.querySelectorAll<HTMLElement>('.q_main_right .card_ul .card_li').item(index)?.click();
 			},
+			'icve-ai': (index: number) => {
+				const cards = Array.from(document.querySelectorAll<HTMLElement>('.list-box span'));
+				cards.find((card) => card.textContent?.trim() === String(index + 1))?.click();
+			},
 			icve: (index: number) => {
 				document.querySelectorAll<HTMLElement>(`.sheet_nums [id*="sheetSeq"]`).item(index)?.click();
 			},
