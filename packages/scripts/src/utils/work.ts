@@ -10,6 +10,7 @@ import {
 } from '@ocsjs/core';
 import { $ui, $message, MessageElement, Script, h, CommonEventEmitter, cors, $elements } from 'easy-us';
 import { CommonEvents, CommonProject } from '../projects/common';
+import { definedProjects } from '../index';
 import { $console, BackgroundProject } from '../projects/background';
 import { CommonWorkOptions } from '.';
 import { createIframeControlSession } from './iframe-control-bar';
@@ -404,6 +405,26 @@ export function extractTextWithImages(
 	return { text: parts.join(''), images };
 }
 
+/** 在页面切换前保留选项和图片链接，复用已有的题干和搜索结果。 */
+function collectExportData(ctx: WorkContext<any>): SimplifyWorkResult['exportData'] {
+	const hostname = ctx.root?.ownerDocument?.location?.hostname || location.hostname;
+	const platform =
+		definedProjects()
+			.flatMap((project) => (project.domains || []).map((domain) => ({ domain, name: project.name })))
+			.filter(({ domain }) => hostname === domain || hostname.endsWith('.' + domain))
+			.sort((a, b) => b.domain.length - a.domain.length)[0]?.name || hostname;
+	const images = new Set<string>();
+	const extract = (el: HTMLElement | undefined) => {
+		if (!el) return '';
+		const result = extractTextWithImages(el, { imgFilter: (img) => /^https?:\/\//i.test(img.src) });
+		result.images.forEach((url) => images.add(url));
+		return result.text.trim();
+	};
+	ctx.elements.title?.forEach(extract);
+	const options = ctx.type === 'completion' ? [] : (ctx.elements.options || []).map(extract).filter(Boolean);
+	return { platform, options, images: Array.from(images) };
+}
+
 /**
  * 将 {@link WorkResult} 转换成 {@link SimplifyWorkResult}
  *
@@ -425,6 +446,9 @@ export function simplifyWorkResult(
 			.join('<br>') ||
 		'';
 	return {
+		...(wr.ctx && CommonProject.scripts.settings.cfg.enableQuestionExport
+			? { exportData: collectExportData(wr.ctx) }
+			: {}),
 		requested: wr.requested,
 		searching: wr.searching,
 		resolved: wr.resolved,

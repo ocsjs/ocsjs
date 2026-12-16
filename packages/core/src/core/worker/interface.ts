@@ -64,6 +64,12 @@ export interface WorkResult<E extends RawElements> {
  * 为什么不直接用 {@link WorkResult} ，因为对象里太多嵌套对象，一旦结果超过10个以上，可能导致 I/O 变慢，并且页面卡顿。
  */
 export interface SimplifyWorkResult {
+	/** 仅在开启题目导出时随本次搜索结果保留。 */
+	exportData?: {
+		options: string[];
+		images: string[];
+		platform: string;
+	};
 	/** 题目 */
 	question: string;
 	/** 题目类型 */

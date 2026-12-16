@@ -19,6 +19,7 @@ import {
 	isAnswererWrappersSupportImageOptimize
 } from '../utils/work';
 import { IMAGE_URL_REGEX } from '../utils/answerer-env';
+import { collectQuestions, downloadQuestions } from '../utils/question-export';
 import { getAnswererConfigProvider, openAnswererConnect, waitForAnswererConfig } from '../utils/answerer-connect';
 import { confirmRiskyAnswerWrappers } from '../utils/answer-wrapper-security';
 import { initEdgeMinimize } from '../utils/edge-minimize';
@@ -70,7 +71,7 @@ export const CommonEvents = {
 	 */
 	emitWorkerStateChange: cors.defineTopFunction((workerState: 'done' | 'start' | 'stop' | 'close') => {
 		state.workResult.isWorkerWorking = workerState === 'start';
-		workerWorkingChangeListeners.forEach((listener) => listener());
+		resultPanelListeners.forEach((listener) => listener());
 		CommonProject.scripts.workResults.emit('work-state-change', workerState);
 	})
 };
@@ -127,8 +128,8 @@ const answererListHandlers = {
 	}
 };
 
-/** worker 工作状态变化监听器（结果面板创建时注册，状态变化时触发重渲染以更新清空按钮显隐） */
-const workerWorkingChangeListeners = new Set<() => void>();
+/** 搜索结果面板监听器，工作状态或导出开关变化时刷新按钮 */
+const resultPanelListeners = new Set<() => void>();
 
 const state = {
 	workResult: {
@@ -897,6 +898,17 @@ export const CommonProject = Project.create({
 					},
 					defaultValue: 1
 				},
+				enableQuestionExport: {
+					showIf: 'common.settings.advancedSettings',
+					elementClassName: 'config-details',
+					label: '导出题目用于复习',
+					attrs: {
+						type: 'checkbox',
+						title:
+							'请在开始搜题前开启。可在搜索结果下方手动下载本次题目的 JSON 或 CSV 文件。答案仅供参考，图片仅保存链接。'
+					},
+					defaultValue: false
+				},
 				imageOptimize: {
 					showIf: 'common.settings.advancedSettings',
 					elementClassName: 'config-details',
@@ -1373,6 +1385,10 @@ export const CommonProject = Project.create({
 									behavior: 'auto'
 								});
 
+								if (CommonProject.scripts.settings.cfg.enableQuestionExport && results.some((r) => r.exportData)) {
+									container.append(createQuestionExportButtons());
+								}
+
 								/** 清空搜索结果按钮：仅动态答题器（结果逐题累积、不会自动清空）时显示在所有搜索结果的最下方；
 								 *  且仅在 worker 停止（结束/错误/暂停）时显示，正在搜题时隐藏，避免误清空正在累积的结果 */
 								if (this.cfg.dynamicResults && !state.workResult.isWorkerWorking) {
@@ -1424,10 +1440,10 @@ export const CommonProject = Project.create({
 						};
 
 						render(true);
-						// 结果数据变化是唯一的重渲染数据源（update/append/clearResults 均写此 key）
+						// update/append/clearResults 均写此 key
 						$store.addTabChangeListener(TAB_WORK_RESULTS_KEY, render);
-						// worker 工作状态变化时重渲染（控制"清空搜索结果"按钮显隐）
-						workerWorkingChangeListeners.add(() => render(false));
+						// 工作状态或导出开关变化时刷新按钮
+						resultPanelListeners.add(() => render(false));
 
 						return container;
 					}
@@ -1448,6 +1464,7 @@ export const CommonProject = Project.create({
 					}
 				};
 				settings.onConfigChange('showSearchLog', syncSearchMessage);
+				settings.onConfigChange('enableQuestionExport', () => resultPanelListeners.forEach((listener) => listener()));
 				CommonProject.scripts.workResults.on('work-state-change', syncSearchMessage);
 				CommonProject.scripts.workResults.on('work-current-result-change', (cur) => {
 					if (cur.searching && searchMessage?.isConnected && settings.cfg.showSearchLog) {
@@ -1740,6 +1757,25 @@ const createGuide = () => {
 		])
 	]);
 };
+
+function createQuestionExportButtons(): HTMLElement {
+	const buttons = (['json', 'csv'] as const).map((format) =>
+		$ui.button('导出 ' + format.toUpperCase(), { className: 'base-style-button-secondary' }, (btn) => {
+			btn.title = '仅导出本次已识别的题目，题库候选答案仅供参考，图片仅保存链接。';
+			btn.onclick = async () => {
+				const current = await CommonProject.scripts.workResults.methods.getResults();
+				if (!CommonProject.scripts.settings.cfg.enableQuestionExport) return;
+				const questions = collectQuestions(current || []);
+				if (!questions.length) {
+					$message.warn({ content: '暂无可导出的题目。' });
+					return;
+				}
+				downloadQuestions(questions, format);
+			};
+		})
+	);
+	return h('div', { style: { display: 'flex', gap: '8px', marginTop: '8px' } }, buttons);
+}
 
 /** 按题型区分"答案无法作答"的提示文案 */
 const typeMismatchTexts: Record<string, string> = {
