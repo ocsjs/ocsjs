@@ -750,7 +750,7 @@ export const CXProject = Project.create({
 				// 寻找需要运行的任务
 				if (CXProject.scripts.study.cfg.autoJumpToUnFinishJob) {
 					// 过滤掉已完成的章节
-					chapters = chapters.filter((chapter) => chapter.unFinishCount !== 0);
+					chapters = chapters.filter((chapter) => chapter.unFinishCount > 0);
 
 					if (chapters.length === 0) {
 						$message.warn({ content: '页面任务点数量为空! 请刷新重试!' });
@@ -1268,16 +1268,20 @@ const CXAnalyses = {
 			?.classList.contains('posCatalog_active');
 	},
 	/** 是否完成全部章节 */
-	isFinishedAllChapters() {
-		return this.getChapterInfos().every((chapter) => chapter.unFinishCount === 0);
+	isFinishedAllChapters(chapters: { unFinishCount: number }[]) {
+		return chapters.length > 0 && chapters.every((chapter) => chapter.unFinishCount === 0);
+	},
+	/** 缺失或异常的计数不能作为任务已完成的依据。 */
+	getUnfinishedCount(chapter?: Element | null) {
+		const value = chapter?.querySelector<HTMLInputElement>('.jobUnfinishCount')?.value?.trim();
+		return value && /^\d+$/.test(value) ? Number(value) : NaN;
 	},
 	/** 获取所有章节信息 */
 	getChapterInfos() {
 		return Array.from(top?.document.querySelectorAll('[onclick^="getTeacherAjax"]') || []).map((el) => ({
 			element: el as HTMLElement,
 			chapterId: el.getAttribute('onclick')?.match(/\('(.*)','(.*)','(.*)'\)/)?.[3],
-			// @ts-ignore
-			unFinishCount: parseInt(el.parentElement.querySelector('.jobUnfinishCount')?.value || '0')
+			unFinishCount: this.getUnfinishedCount(el.parentElement)
 		}));
 	},
 	scrollToActiveChapter() {
@@ -1475,16 +1479,30 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 
 	// 下一章
 	const next = async () => {
-		if (CXAnalyses.isInFinalTab()) {
-			if (await CXAnalyses.isStuckInBreakingMode()) {
-				return $modal.alert({
-					content:
-						'检测到当前课程为闯关模式（有小旗帜图标）, 但是已经重复进入多次，应该是章节测试没有完成，或者其他情况导致，请手动完成章节测试，然后手动点击下一章。'
-				});
-			}
+		const finalTab = CXAnalyses.isInFinalTab();
+		// 目录统计整个章节，小节未结束时只检查本页未识别的任务（如讨论）。
+		const remaining = CXAnalyses.getUnfinishedCount(top?.document.querySelector('.posCatalog_active'));
+		const attachments: Attachment[] = $gm.unsafeWindow.attachments || [];
+		const unhandled = attachments.some(
+			(item) => item.job && !item.isPassed && !searchedJobs.some((job) => job.mid === item.property?.mid)
+		);
+		if (unhandled || (finalTab && remaining > 0)) {
+			const reason =
+				finalTab && remaining > 0 ? `当前章节还有 ${remaining} 个未完成的任务点` : '当前页面还有未识别的任务点';
+			const content = `${reason}，已暂停自动跳转。请检查讨论等需手动完成的任务，完成后手动切换章节。`;
+			$message.warn({ content, duration: 0 });
+			$console.warn(content);
+			return;
 		}
 
-		if (CXAnalyses.isInFinalChapter()) {
+		if (finalTab && (await CXAnalyses.isStuckInBreakingMode())) {
+			return $modal.alert({
+				content:
+					'检测到当前课程为闯关模式（有小旗帜图标）, 但是已经重复进入多次，应该是章节测试没有完成，或者其他情况导致，请手动完成章节测试，然后手动点击下一章。'
+			});
+		}
+
+		if (finalTab && CXAnalyses.isInFinalChapter()) {
 			let content = '';
 
 			if (opts.backToFirstWhenFinish) {
@@ -1495,10 +1513,10 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 
 				$message.info({ content, duration: 30 });
 			} else {
-				if (CXAnalyses.isFinishedAllChapters()) {
+				if (CXAnalyses.isFinishedAllChapters(CXAnalyses.getChapterInfos())) {
 					content = '全部任务点已完成！';
 				} else {
-					content = '已经抵达最后一个章节！但仍然有任务点未完成，请手动切换至未完成的章节。';
+					content = '已到最后一个章节，尚未确认全部任务点完成，请检查章节目录。';
 				}
 
 				$modal.alert({ content: content });
@@ -1515,12 +1533,9 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 			// 检测当前章节是否完成，如果已经完成则下一章
 			// 如果没有需要完成的章节，则暂停运行
 
-			if (CXAnalyses.isInFinalTab()) {
-				// 找到未完成
-				const elements = CXAnalyses.getChapterInfos()
-					.filter((el) => el.unFinishCount > 0 || el.element.parentElement?.classList.contains('posCatalog_active'))
-					.map((el) => el.element.parentElement as HTMLElement);
-				if (elements.length === 0) {
+			if (finalTab) {
+				const chapters = CXAnalyses.getChapterInfos();
+				if (CXAnalyses.isFinishedAllChapters(chapters)) {
 					const content = '全部任务点已完成！';
 					$modal.alert({ content: content });
 					CommonProject.scripts.settings.methods.notificationBySetting(content, {
@@ -1530,15 +1545,18 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 					return;
 				}
 
-				let nextChapter = elements[0];
-				// 如果当前章节未完成，则跳转到下一个未完成章节
-				const currentIndex = elements.findIndex((el) => el.classList.contains('posCatalog_active'));
-				if (currentIndex !== -1 && currentIndex + 1 < elements.length) {
-					nextChapter = elements[currentIndex + 1];
+				// 从当前章节向后寻找未完成的章节
+				const currentIndex = chapters.findIndex((el) =>
+					el.element.parentElement?.classList.contains('posCatalog_active')
+				);
+				const nextChapter = chapters.slice(currentIndex + 1).find((el) => el.unFinishCount > 0);
+				if (currentIndex !== -1 && nextChapter) {
 					CXAnalyses.scrollToActiveChapter();
 					setTimeout(() => {
-						nextChapter.querySelector<HTMLElement>('.posCatalog_name')?.click();
+						nextChapter.element.parentElement?.querySelector<HTMLElement>('.posCatalog_name')?.click();
 					}, 1000);
+				} else {
+					$message.warn({ content: '没有找到后续未完成的章节，请手动检查章节目录。', duration: 0 });
 				}
 			}
 		} else if (CXProject.scripts.study.cfg.mode === 'next') {
@@ -1570,13 +1588,13 @@ export async function study(opts: typeof CXProject.scripts.study.cfg) {
 	};
 
 	if (CXProject.scripts.study.cfg.mode !== 'manually') {
-		const msg = '页面任务点已完成，即将跳转。';
-		$message.success({ content: msg });
+		const msg = '本页任务处理结束，5 秒后检查任务点进度。';
+		$message.info({ content: msg });
 		$console.info(msg);
 		await $.sleep(5000);
-		next();
+		await next();
 	} else {
-		const msg = '页面任务点已完成，自动跳转已关闭，请手动跳转。';
+		const msg = '本页任务处理结束，自动跳转已关闭，请检查任务点后手动跳转。';
 		$message.warn({ content: msg, duration: 0 });
 		$console.warn(msg);
 	}
