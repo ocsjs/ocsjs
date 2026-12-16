@@ -5,6 +5,7 @@ import {
 	commonWork,
 	createCommonAnswerer,
 	dynamicWorkTips,
+	simplifyWorkResult,
 	updateDynamicResult
 } from '../utils/work';
 import { playbackRate, restudy, volume } from '../utils/configs';
@@ -713,13 +714,11 @@ export const IcveMoocProject = Project.create({
 						'自动答题前请在 “通用-全局设置” 中设置题库配置。',
 						'可以搭配 “通用-在线搜题” 一起使用。',
 						'请手动进入作业考试页面才能使用自动答题。',
-						'自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡主！'
+						'手动切题后会自动回到答题进度。需要停留查看时，请先暂停。'
 					]).outerHTML
 				}
 			},
 			oncomplete() {
-				$message.warn({ content: '自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡主。', duration: 0 });
-
 				// 答题卡按题型分组，排在最前面的题号可能不是 1。
 				const resetToBegin = () => {
 					const numbers = Array.from(document.querySelectorAll<HTMLElement>('.list-box span'));
@@ -947,10 +946,16 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 
 function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
 	$message.info('开始作业');
-	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
-
-	console.log({ answererWrappers, period, thread });
+	const panel = CommonProject.scripts.workResults;
+	// 每次只能读取一道题。动态模式逐题累积结果，暂停或结束后可手动清空。
+	panel.methods.init({ dynamic: true });
+	panel.cfg.currentResultIndex = 0;
+	const positions = new WeakMap<object, { index: number; title: string }>();
+	const exam = location.href;
+	const elements = {
+		title: '.questions-content [class*=title-content]',
+		options: 'label[class*=group-item],.ivu-input-wrapper input'
+	};
 
 	const titleTransform = (titles: (HTMLElement | undefined)[]): { text: string; images: string[] } => {
 		const images: string[] = [];
@@ -968,9 +973,6 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			.join(',');
 		return { text, images };
 	};
-	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-	const titleText = (titles: (HTMLElement | undefined)[]) => titleTransform(titles).text;
-
 	function getType(options: HTMLElement[]) {
 		const radio_len = options
 			.map((o) => o.querySelector('[type="radio"]'))
@@ -991,97 +993,165 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			: undefined;
 	}
 
+	const cards = () => Array.from(document.querySelectorAll<HTMLElement>('.list-box span'));
+	const card = (n: number) => cards().find((el) => el.textContent?.trim() === String(n));
+	const getNextBtn = () => document.querySelector<HTMLButtonElement>('div.center_btn > button:nth-child(2)');
+	const selected = (el: HTMLElement) => !!el.querySelector('input:checked, .ivu-radio-checked, .ivu-checkbox-checked');
+	const isCurrent = (n: number) => {
+		const num = document.querySelector('.content-item [class*="-title-num"]')?.textContent?.trim().match(/^\d+/)?.[0];
+		const active = document.querySelector('.list-box span.dqtm-active')?.textContent?.trim();
+		return Number(num || active) === n && (!active || Number(active) === n);
+	};
+
+	// 页面会复用外层容器并替换内部节点，搜题前固定题干和选项，包括搜题延迟期间。
+	function readQuestion(n: number, root: HTMLElement) {
+		const title = titleTransform(Array.from(root.querySelectorAll<HTMLElement>(elements.title)));
+		const options = Array.from(root.querySelectorAll<HTMLElement>(elements.options));
+		const texts = options.map((el) => extractTextWithImages(el));
+		const type = getType(options) as QuestionTypes;
+		return {
+			n,
+			title,
+			options,
+			texts,
+			type,
+			signature: JSON.stringify([title.text, type, texts.map((t) => t.text)])
+		};
+	}
+
+	let pending: ReturnType<typeof readQuestion>;
+	// OCSWorker 会捕获回填异常。保留定位错误，避免外层继续翻页或误报整卷完成。
+	let navigationError: Error | undefined;
+	function stopAtQuestion(n: number, reason: string): never {
+		navigationError = new Error(`第${n}题${reason}，已停止答题，请检查。`);
+		throw navigationError;
+	}
+
 	const worker = new OCSWorker({
 		root: '.content-item',
-		elements: {
-			title: '.questions-content [class*=title-content]',
-			options: 'label[class*=group-item],.ivu-input-wrapper input'
-		},
+		elements,
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements: any, _ctx: any) => titleTransform(elements.title),
-			optionsTransform: (elements: any, ctx: any) => {
-				ctx.type = getType(ctx.elements.options) || 'unknown';
-				const optResults = ctx.elements.options.map((o: any) => extractTextWithImages(o));
-				return {
-					text: optResults.map((r: { text: string }) => r.text).join('\n'),
-					images: optResults.flatMap((r: { images: string[] }) => r.images)
-				};
-			},
+			titleTransform: () => pending.title,
+			optionsTransform: () => ({
+				text: pending.texts.map((r) => r.text).join('\n'),
+				images: pending.texts.flatMap((r) => r.images)
+			}),
 			answererWrappers,
 			period
 		}),
 
 		work: {
-			/** 选项文本提供器：替代 innerText，使图片 URL 进入匹配文本 */
-			optionText: (o: HTMLElement) => extractTextWithImages(o).text,
-			type: (ctx) => {
-				return getType(ctx.elements.options) as QuestionTypes;
-			},
-			async handler(type, answer, option, ctx) {
+			/** 复用搜题前提取的选项文本，让图片 URL 也参与匹配，避免切题后读取到其他题的选项。 */
+			optionText: (_, i) => pending.texts[i].text,
+			type: () => pending.type,
+			async handler(type, answer, original) {
+				// 切题后原选项节点可能已失效。核对题干、题型和选项顺序后，按原下标取回当前节点。
+				const index = pending.options.indexOf(original);
+				const current = await showQuestion(pending.n, pending.signature);
+				const option = current.options[index];
+				if (!option?.isConnected || worker.isClose || !isCurrent(pending.n)) {
+					stopAtQuestion(pending.n, '选项已变化');
+				}
 				if (type === 'judgement' || type === 'single' || type === 'multiple') {
-					// 这里只用判断多选题是否选中，如果选中就不用再点击了，单选题是 radio，所以不用判断。
-					if (option.querySelector('.ivu-radio-checked') === null) {
-						option?.click();
+					// 检查原生选中状态和组件的单选、多选标记。重复点击已勾选的多选项会取消勾选。
+					if (!selected(option)) {
+						option.click();
+						await Promise.resolve();
+						if (!selected(option)) stopAtQuestion(pending.n, '未能选中选项');
 					}
-				} else if (type === 'completion' && answer.trim()) {
-					if (option.tagName === 'INPUT') {
-						option.focus();
-						await $.sleep(100);
-						// @ts-ignore
-						option.value = answer.trim();
-						await $.sleep(100);
-						option.dispatchEvent(new Event('input', { bubbles: true }));
-						await $.sleep(100);
-						option.blur();
-						await $.sleep(100);
-					}
+				} else if (type === 'completion' && answer.trim() && option instanceof HTMLInputElement) {
+					option.focus();
+					option.value = answer.trim();
+					option.dispatchEvent(new Event('input', { bubbles: true }));
+					option.blur();
+					await $.sleep(100);
 				}
 			}
 		},
-		onElementSearched(elements, root) {
-			console.log('elements', elements);
-		},
 
-		/**
-		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
-		 * 所以只能根据自定义的状态进行搜索结果的显示。
-		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
+		// 检测到题目时按卷面题号占位，避免相同题干的不同题目互相覆盖。
 		onQuestionDetected(currentResult) {
-			updateDynamicResult(currentResult, titleText);
+			const index = pending.n - 1;
+			// 保存搜题时的题干文本，后续更新结果时无需重新读取页面。
+			const title = pending.title.text;
+			positions.set(currentResult, { index, title });
+			panel.cfg.currentResultIndex = index;
+			return panel.methods.update(
+				index,
+				simplifyWorkResult(currentResult, () => title)
+			);
 		},
-		onResultsUpdate(currentResult) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(currentResult, titleText);
+		async onResultsUpdate(currentResult): Promise<void> {
+			// 搜题中、等待回填、答题成功或失败都更新同一条记录。
+			const position = positions.get(currentResult);
+			if (worker.isClose || !position) return;
+			return panel.methods.update(
+				position.index,
+				simplifyWorkResult(currentResult, () => position.title)
+			);
 		}
 	});
 
-	const getNextBtn = () => document.querySelector('div.center_btn > button:nth-child(2)') as HTMLElement;
-	let next = getNextBtn();
+	// 首题渲染完成前，doWork 还没有注册关闭和暂停事件。
+	worker.once('close', () => {
+		worker.isClose = true;
+		worker.isStop = false;
+	});
+	worker.on('stop', () => (worker.isStop = true));
+	worker.on('continuate', () => (worker.isStop = false));
+
+	async function waitForResume() {
+		while (worker.isStop && !worker.isClose && location.href === exam) await $.sleep(100);
+		if (worker.isClose || location.href !== exam) throw new Error('已离开当前作业。');
+	}
+
+	async function showQuestion(n: number, signature?: string): Promise<ReturnType<typeof readQuestion>> {
+		for (let attempt = 0; attempt < 50; attempt++) {
+			await waitForResume();
+			const root = document.querySelector<HTMLElement>('.content-item');
+			if (root && isCurrent(n)) {
+				const q = readQuestion(n, root);
+				if (q.title.text && q.options.length && (!signature || q.signature === signature)) return q;
+			} else if (attempt % 10 === 0) {
+				card(n)?.click();
+			}
+			await $.sleep(100);
+		}
+		stopAtQuestion(n, '加载失败或内容已变化');
+	}
 
 	(async () => {
-		while (next && worker.isClose === false) {
+		pending = await showQuestion(1);
+		const total = cards().length;
+		if (!total) throw new Error('未找到答题卡，请等待页面加载后重试。');
+		for (let n = 1; n <= total; n++) {
+			if (n > 1) pending = await showQuestion(n);
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
+			if (worker.isClose) return;
+			if (navigationError) throw navigationError;
 			await $.sleep(1000);
-			next = getNextBtn();
-			if (next.getAttribute('disabled')) {
-				break;
-			} else {
-				next?.click();
-				await $.sleep(1000);
-			}
+			await waitForResume();
+			if (n === total) break;
+			// 仅在原题上点“下一题”，手动浏览过其他题时直接定位到待答题。
+			const next = getNextBtn();
+			if (isCurrent(n) && next && !next.disabled && next.textContent?.trim() === '下一题') next.click();
+			else if (!isCurrent(n + 1)) card(n + 1)?.click();
+			await $.sleep(1000);
 		}
 
 		$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 		worker.emit('done');
-		// 搜索完成后才会同步答案与题目的显示，防止题目错乱
-		CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = 'icve';
-	})();
+		// 整卷完成后才允许点击结果序号跳题。运行和暂停期间只查看搜题结果。
+		panel.cfg.questionPositionSyncHandlerType = 'icve-ai';
+	})().catch((err) => {
+		if (worker.isClose) return;
+		$message.warn({ content: err.message, duration: 0 });
+		worker.emit('done');
+	});
 
-	dynamicWorkTips(worker);
 	return worker;
 }
 
