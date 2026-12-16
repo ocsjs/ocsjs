@@ -947,6 +947,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
 	$message.info('开始作业');
 	const panel = CommonProject.scripts.workResults;
+	// 每次只能读取一道题。动态模式逐题累积结果，暂停或结束后可手动清空。
 	panel.methods.init({ dynamic: true });
 	panel.cfg.currentResultIndex = 0;
 	const positions = new WeakMap<object, { index: number; title: string }>();
@@ -1043,9 +1044,11 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 		}),
 
 		work: {
+			/** 复用搜题前提取的选项文本，让图片 URL 也参与匹配，避免切题后读取到其他题的选项。 */
 			optionText: (_, i) => pending.texts[i].text,
 			type: () => pending.type,
 			async handler(type, answer, original) {
+				// 切题后原选项节点可能已失效。核对题干、题型和选项顺序后，按原下标取回当前节点。
 				const index = pending.options.indexOf(original);
 				const current = await showQuestion(pending.n, pending.signature);
 				const option = current.options[index];
@@ -1053,6 +1056,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 					stopAtQuestion(pending.n, '选项已变化');
 				}
 				if (type === 'judgement' || type === 'single' || type === 'multiple') {
+					// 检查原生选中状态和组件的单选、多选标记。重复点击已勾选的多选项会取消勾选。
 					if (!selected(option)) {
 						option.click();
 						await Promise.resolve();
@@ -1068,9 +1072,10 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			}
 		},
 
-		// 逐题加载时，按卷面题号固定结果位置，同一题的状态更新共享该位置。
+		// 检测到题目时按卷面题号占位，避免相同题干的不同题目互相覆盖。
 		onQuestionDetected(currentResult) {
 			const index = pending.n - 1;
+			// 保存搜题时的题干文本，后续更新结果时无需重新读取页面。
 			const title = pending.title.text;
 			positions.set(currentResult, { index, title });
 			panel.cfg.currentResultIndex = index;
@@ -1080,6 +1085,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			);
 		},
 		async onResultsUpdate(currentResult): Promise<void> {
+			// 搜题中、等待回填、答题成功或失败都更新同一条记录。
 			const position = positions.get(currentResult);
 			if (worker.isClose || !position) return;
 			return panel.methods.update(
@@ -1138,7 +1144,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 
 		$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 		worker.emit('done');
-		// 搜索完成后才会同步答案与题目的显示，防止题目错乱
+		// 整卷完成后才允许点击结果序号跳题。运行和暂停期间只查看搜题结果。
 		panel.cfg.questionPositionSyncHandlerType = 'icve-ai';
 	})().catch((err) => {
 		if (worker.isClose) return;
