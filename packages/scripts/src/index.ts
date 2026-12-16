@@ -23,15 +23,6 @@ export { ICourseProject } from './projects/icourse';
 export { YKTProject } from './projects/yuketang';
 export { RenderScript } from './render';
 export { logoSvg } from './utils/ui';
-export {
-	setAnswererDeviceFlowProvider,
-	getAnswererDeviceFlowProvider,
-	loadDeviceFlowTokens,
-	clearDeviceFlowTokens,
-	refreshDeviceFlowTokens,
-	getValidDeviceFlowAccessToken
-} from './utils/answerer-device-flow';
-export type { AnswererDeviceFlowProvider, DeviceFlowTokens, DeviceCodeInfo } from './utils/answerer-device-flow';
 
 export function definedProjects(): Project[] {
 	return [

@@ -2299,39 +2299,6 @@ modal-element .modal-cancel-button:hover {
   font-size: 12px;
   margin-left: auto;
 }
-.aw-connect-hero {
-  text-align: center;
-  padding: 20px 16px;
-  background-color: #f6f8fb;
-  border: 1px solid #eef2f7;
-  border-radius: 12px;
-  margin-bottom: 16px;
-}
-.aw-connect-hero-icon {
-  font-size: 28px;
-  line-height: 1;
-  margin-bottom: 8px;
-}
-.aw-connect-hero-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #1f2329;
-  margin-bottom: 6px;
-}
-.aw-connect-hero-subtitle {
-  font-size: 13px;
-  color: #5a6b85;
-  line-height: 18px;
-}
-.aw-connect-hero-extra {
-  font-size: 13px;
-  color: #5a6b85;
-  line-height: 18px;
-  margin-top: 6px;
-}
-.aw-connect-hero-extra b {
-  color: #1f2329;
-}
 .aw-steps {
   display: flex;
   align-items: center;
@@ -2361,59 +2328,6 @@ modal-element .modal-cancel-button:hover {
 .aw-step-arrow {
   color: #c1c9d4;
   font-size: 12px;
-}
-.aw-connect-status {
-  display: none;
-  padding: 10px 14px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  font-size: 13px;
-  line-height: 20px;
-  text-align: center;
-  margin-bottom: 12px;
-}
-.aw-connect-status.info {
-  display: block;
-  background-color: #eef4ff;
-  border-color: #c9d9ff;
-  color: #3f5de0;
-}
-.aw-connect-status.success {
-  display: block;
-  background-color: #e8f7ee;
-  border-color: #b7e3c7;
-  color: #2e7d4f;
-}
-.aw-connect-status.error {
-  display: block;
-  background-color: #fdeeee;
-  border-color: #f5c6c6;
-  color: #c0392b;
-}
-.aw-connect-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 12px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  background-color: #2b67ff;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
-}
-.aw-connect-btn:hover:not(:disabled) {
-  background-color: #5e8cff;
-}
-.aw-connect-btn:disabled {
-  opacity: 0.75;
-  cursor: not-allowed;
-}
-.aw-connect-btn.lg {
-  padding: 8px 24px;
-  font-size: 15px;
 }
 /** ===== 题库配置获取方式卡片（代码配置弹窗顶部，左右并排，3D 按钮式立体层次） ===== */
 .aw-method-cards {
@@ -2507,49 +2421,6 @@ modal-element .modal-cancel-button:hover {
 .aw-spin {
   animation: ocs-spin 0.8s linear infinite;
   margin-right: 6px;
-}
-/** ===== OAuth 设备授权流（Device Authorization Grant）（一键获取题库配置-验证码区） ===== */
-.aw-deviceflow-panel {
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  border: 1px solid #c9d9ff;
-  border-radius: 8px;
-  background-color: #f5f8ff;
-  text-align: center;
-}
-.aw-deviceflow-title {
-  font-size: 13px;
-  color: #5a6b85;
-  margin-bottom: 8px;
-}
-.aw-deviceflow-code-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.aw-deviceflow-code {
-  font-family: Consolas, Monaco, monospace;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  color: #2b67ff;
-  background-color: #fff;
-  border: 1px dashed #c9d9ff;
-  border-radius: 6px;
-  padding: 4px 14px;
-  user-select: all;
-}
-.aw-deviceflow-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-.aw-deviceflow-countdown {
-  font-size: 12px;
-  color: #969696;
 }
 /** ===== 快捷菜单链接按钮（background.ts $menu 注册）淡入淡出动画 ===== */
 .script-panel-link {

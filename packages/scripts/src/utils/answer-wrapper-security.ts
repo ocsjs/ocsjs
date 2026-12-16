@@ -179,7 +179,7 @@ export function scanAnswerWrapperRisks(aw: AnswererWrapper): HandlerRiskFinding[
 
 /**
  * 检测题库配置中的风险代码，若存在则弹窗警告，由用户决定是否继续使用。
- * 手动粘贴与一键获取流程统一在保存前调用。
+ * 手动粘贴流程在保存前调用。
  *
  * @returns 无风险或用户确认继续使用时返回 true，用户取消时返回 false
  */

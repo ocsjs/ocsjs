@@ -328,46 +328,6 @@ export function createSteps(items: string[]): HTMLElement {
 	return h('div', { className: 'aw-steps' }, children);
 }
 
-/** 状态提示类型：info 进行中 / success 成功 / error 失败 */
-export type StatusType = 'info' | 'success' | 'error';
-
-/**
- * 状态提示框（默认隐藏，setStatus 后显示并按类型着色）
- * @returns el 状态框元素；setStatus 更新文本与类型
- */
-export function createStatusBox(): { el: HTMLElement; setStatus: (text: string, type: StatusType) => void } {
-	const el = h('div', { className: 'aw-connect-status' });
-	const setStatus = (text: string, type: StatusType) => {
-		el.innerHTML = text;
-		el.className = 'aw-connect-status ' + type;
-	};
-	return { el, setStatus };
-}
-
-/** Hero 头部配置 */
-export interface HeroOptions {
-	/** 图标（emoji 文本） */
-	icon: string;
-	/** 主标题 */
-	title: string;
-	/** 副标题说明 */
-	subtitle: string;
-	/** 额外信息行（如题库源与官网链接） */
-	extra?: HTMLElement | string;
-}
-
-/**
- * Hero 头部（简洁浅色底 + 居中图标/标题/副标题 + 可选附加信息行）
- */
-export function createHero(opts: HeroOptions): HTMLElement {
-	return h('div', { className: 'aw-connect-hero' }, [
-		h('div', { className: 'aw-connect-hero-icon' }, opts.icon),
-		h('div', { className: 'aw-connect-hero-title' }, opts.title),
-		h('div', { className: 'aw-connect-hero-subtitle' }, opts.subtitle),
-		...(opts.extra ? [h('div', { className: 'aw-connect-hero-extra' }, [opts.extra])] : [])
-	]);
-}
-
 /* -------------------------------------------------------------------------- */
 /*                            弹窗被拦截引导组件                               */
 /* -------------------------------------------------------------------------- */
