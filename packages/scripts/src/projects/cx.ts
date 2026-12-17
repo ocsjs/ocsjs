@@ -27,6 +27,7 @@ import {
 	updateDynamicResult
 } from '../utils/work';
 import { $console, BackgroundProject } from './background';
+import { mountGradedExportButton } from '../utils/graded-work-export';
 import { CommonWorkOptions, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { waitForElement, waitForMedia } from '../utils/study';
@@ -457,7 +458,9 @@ export const CXProject = Project.create({
 			configs: { notes: workNotes },
 			async oncomplete() {
 				if (location.href.includes('/work/view')) {
-					return $message.info('当前作业已提交、自动答题关闭');
+					// 已提交/已批阅作业页：自动答题无用，但提供把题目与正确答案导出用于复习的入口
+					mountGradedExportButton();
+					return $message.info('当前作业已提交、自动答题关闭；右下角可导出题目用于复习');
 				}
 
 				const isExam = /\/exam\/preview/.test(location.href);
