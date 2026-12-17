@@ -1,7 +1,6 @@
 import { debounce } from '../utils/debounce';
 import {
 	defaultAnswerWrapperHandler,
-	AnswerWrapperParser,
 	SimplifyWorkResult,
 	WorkUploadType,
 	AnswerWrapperHandlerConfig
@@ -19,10 +18,15 @@ import {
 	isAnswererWrappersSupportImageOptimize
 } from '../utils/work';
 import { IMAGE_URL_REGEX } from '../utils/answerer-env';
-import { confirmRiskyAnswerWrappers } from '../utils/answer-wrapper-security';
-import { createAnswererWrapperSection, loadingSpinSvg, createConfigResetBtn } from '../utils/ui';
+import { loadingSpinSvg, createConfigResetBtn } from '../utils/ui';
+import { openAnswererConfigModal } from '../utils/answerer-modal';
 
 const TAB_WORK_RESULTS_KEY = 'common.work-results.results';
+
+/** 搜索结果卡片与全局设置共用的题库配置弹窗入口。 */
+function openAnswererSettingsPanel() {
+	openAnswererConfigModal();
+}
 
 /** 搜题气泡中题目文本的最大长度（超出部分省略） */
 const MESSAGE_QUESTION_MAX_LENGTH = 100;
@@ -120,33 +124,6 @@ const cacheIfFinished = (result: SimplifyWorkResult) => {
 	}
 	if (result.finish === true) {
 		BackgroundProject.scripts.data.methods.addQuestionCacheFromWorkResult([result]);
-	}
-};
-
-/**
- * 题库启停状态接入（题库卡片组件回调，组件实现见 utils/ui.ts）
- * 停用后无法在自动答题中查询题目，恢复入口：通用-全局设置-题库配置
- */
-const answererListHandlers = {
-	isDisabled: (name: string) => CommonProject.scripts.settings.cfg.disabledAnswererWrapperNames.includes(name),
-	onToggle: (name: string, disabled: boolean) => {
-		if (disabled) {
-			CommonProject.scripts.settings.cfg.disabledAnswererWrapperNames = [
-				...CommonProject.scripts.settings.cfg.disabledAnswererWrapperNames,
-				name
-			];
-			$message.warn({
-				content: '题库：' + name + ' 已被停用，如需开启请在：通用-全局设置-题库配置中开启。',
-				duration: 30
-			});
-		} else {
-			CommonProject.scripts.settings.cfg.disabledAnswererWrapperNames =
-				CommonProject.scripts.settings.cfg.disabledAnswererWrapperNames.filter((n) => n !== name);
-			$message.success({
-				content: '题库：' + name + ' 已启用。',
-				duration: 3
-			});
-		}
 	}
 };
 
@@ -274,402 +251,9 @@ export const CommonProject = Project.create({
 						type: 'button'
 					},
 					onload() {
-						const OCS_TYPE = CommonProject.scripts.settings.cfg.OCS_TYPE;
 						const aws: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
 						this.value = aws.length ? aws.length + ' 个可用题库（点击进入配置）' : '点击进入配置';
-
-						/** 打开题库配置弹窗（教程 + 手动填写） */
-						const openAnswererModal = () => {
-							const aw: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
-
-							/** 题库列表容器：打开弹窗 / 题库变更时重新渲染，组件内部自动检测延迟 */
-							const listContainer = h('div');
-							const renderAnswererList = () => {
-								const current: any[] = CommonProject.scripts.settings.cfg.answererWrappers || [];
-								listContainer.replaceChildren(
-									...(current.length
-										? [createAnswererWrapperSection(current, '已解析的题库配置：', answererListHandlers)]
-										: [])
-								);
-							};
-							renderAnswererList();
-							const textarea = h(
-								'textarea',
-								{
-									className: 'modal-input',
-									style: {
-										minHeight: document.documentElement.clientHeight < 800 ? '120px' : '240px',
-										width: 'calc(100% - 20px)',
-										maxWidth: '100%'
-									},
-									placeholder: aw.length ? '重新输入题库配置' : '输入你的题库配置...，不会请看上方填写教程'
-								},
-								aw.length === 0 ? '' : JSON.stringify(aw, null, 4)
-							);
-
-							const select = $ui.tooltip(
-								h(
-									'select',
-									{
-										className: 'base-style-active-form-control',
-										style: { backgroundColor: '#eef2f7', borderRadius: '2px', padding: '2px 8px' }
-									},
-									[
-										h('option', '默认'),
-										h(
-											'option',
-											{
-												title:
-													'大学生网课题库接口适配器: 将不同的题库整合为一个API接口。详细查看 https://github.com/DokiDoki1103/tikuAdapter'
-											},
-											'TikuAdapter'
-										)
-									]
-								)
-							);
-
-							/**
-							 * 保存解析后的题库配置（含去重、上限、白名单校验与成功提示）
-							 * @returns 配置是否成功写入
-							 */
-							const applyAws = async (awsResult: AnswererWrapper[]): Promise<boolean> => {
-								if (awsResult.length === 0) {
-									$modal.alert({ content: '题库配置不能为空，请重新配置。' });
-									return false;
-								}
-
-								// 唯一化处理
-								const result_set: AnswererWrapper[] = [];
-								for (const res of awsResult) {
-									if (result_set.find((i) => JSON.stringify(i) === JSON.stringify(res))) {
-										continue;
-									}
-									result_set.push(res);
-								}
-								awsResult = result_set;
-
-								// 判断新旧是否一致，如果一致则提示（视为成功：配置已生效，无需重复写入）
-								if (JSON.stringify(CommonProject.scripts.settings.cfg.answererWrappers) === JSON.stringify(awsResult)) {
-									$modal.alert({ content: h('div', ['✅️已应用题库配置，但您新配置的题库似乎没有变化~']) });
-									return true;
-								}
-
-								// 判断题库是否超过限制（10个），如果超过则提示
-								if (awsResult.length > 10) {
-									$modal.alert({
-										content: h('div', [
-											'题库配置过多可能会导致答题效率降低，建议不超过10个题库，目前解析到' +
-												awsResult.length +
-												'个题库，请删除一些不必要的题库后重新配置！'
-										])
-									});
-									return false;
-								}
-
-								// 安全检测：解析器（handler）代码将在答题时以用户身份执行，
-								// 若存在可疑代码特征（网络请求/读取存储/混淆代码等）需用户确认后才允许保存
-								const confirmed = await confirmRiskyAnswerWrappers(awsResult);
-								if (!confirmed) {
-									return false;
-								}
-
-								// 全局跨域提交改动事件
-								CommonEvents.emitAnswererChanged(awsResult, CommonProject.scripts.settings.cfg.answererWrappers);
-
-								// ============================ 配置成功 ============================
-
-								CommonProject.scripts.settings.cfg.answererWrappers = awsResult;
-								this.value = '当前有' + awsResult.length + '个可用题库';
-								$modal.confirm({
-									width: 600,
-									content: h('div', [
-										h('div', ['🎉 配置成功，', h('b', ' 刷新界面 '), '或者', h('b', ' 重新答题 '), '即可生效。']),
-										createAnswererWrapperSection(awsResult, '解析到的题库如下所示：', answererListHandlers, false)
-									]),
-									onConfirm: () => {
-										if ($gm.isInGMContext()) {
-											top?.document.location.reload();
-										}
-									},
-									...($gm.isInGMContext()
-										? {
-												confirmButtonText: '立即刷新',
-												cancelButtonText: '稍后刷新'
-										  }
-										: {})
-								});
-
-								// 格式化文本
-								textarea.value = JSON.stringify(awsResult, null, 4);
-
-								// 检测 connects.length 是因为 如果在软件的软件设置全局配置中，上下文的 GM_info 会变成空
-								const connects: string[] = $gm.getMetadataFromScriptHead('connect');
-								if (connects.length) {
-									// 检测是否有域名白名单
-									const notAllowed: string[] = [];
-
-									// 如果是通用版本，则不检测
-									if (connects.includes('*')) {
-										return true;
-									}
-
-									for (const aw of awsResult) {
-										if (connects.some((connect) => new URL(aw.url).hostname.includes(connect)) === false) {
-											notAllowed.push(aw.url);
-										}
-									}
-									if (notAllowed.length) {
-										$modal.alert({
-											width: 600,
-											maskCloseable: false,
-											title: '⚠️警告',
-											content: h('div', [
-												h('div', [
-													'配置成功，但检测到以下 域名/ip 不在脚本的白名单中，请安装 : ',
-													h(
-														'a',
-														{
-															href: 'https://docs.ocsjs.com/docs/other/api#全域名通用版本'
-														},
-														'OCS全域名通用版本'
-													),
-													'，或者手动添加 @connect ，否则无法进行请求。',
-													h(
-														'ul',
-														notAllowed.map((url) => h('li', new URL(url).hostname))
-													)
-												])
-											])
-										});
-									}
-								}
-
-								return true;
-							};
-
-							// 粘贴助手
-							const pasteHelper = h(
-								'div',
-								{
-									className: 'secondary'
-								},
-								[
-									'⚠️ 如果无法粘贴，请点->：',
-									h('button', '读取剪贴板', (btn) => {
-										btn.classList.add('base-style-button');
-										btn.onclick = () => {
-											navigator.clipboard.readText().then((result) => {
-												textarea.value = result;
-											});
-										};
-									}),
-									'，并同意浏览器上方的剪贴板读取申请。'
-								]
-							);
-
-							// 教程入口：3D 卡片按钮样式（.aw-method-card* 见 custom.less），点击新窗口打开教程
-							const guideCard = h(
-								'div',
-								{
-									className: 'aw-method-card',
-									style: { margin: '4px' },
-									title: '打开题库配置填写教程',
-									onclick: () => window.open('https://docs.ocsjs.com/docs/work', '_blank')
-								},
-								[
-									h('span', { className: 'aw-method-card-icon' }, '📖'),
-									h('div', { className: 'aw-method-card-body' }, [
-										h('div', { className: 'aw-method-card-title' }, '👉 查看题库配置填写教程'),
-										h('div', { className: 'aw-method-card-desc' }, [
-											'链接：',
-											h('span', { className: 'aw-method-card-link' }, 'https://docs.ocsjs.com/docs/work')
-										])
-									])
-								]
-							);
-
-							/** 配置说明区（多题库提示；教程卡片见 guideCard、剪贴板提示见 pasteHelper） */
-							const manualNotes = $ui.notes([
-								...(OCS_TYPE === 'common'
-									? [
-											[
-												h(
-													'div',
-													{ className: 'secondary' },
-													'⚠️ 如果想添加多个不同的题库配置，请在每个配置之间使用三个井号隔开: ###。'
-												)
-											],
-											[h('div', { className: 'secondary' }, '⚠️ 配置第三方题库出现网页弹窗的，点击永久允许连接。')]
-									  ]
-									: [])
-							]);
-
-							/** 清空题库配置（确认后清空并关闭弹窗） */
-							const clearAnswererConfig = () => {
-								$modal.confirm({
-									content: '确定要清空题库配置吗？',
-									onConfirm: () => {
-										$message.success({ content: '已清空，在答题前请记得重新配置。' });
-										modal?.remove();
-										CommonProject.scripts.settings.cfg.answererWrappers = [];
-										this.value = '点击配置';
-									}
-								});
-							};
-
-							/** 统一放大弹窗底部按钮（默认无内边距，偏小） */
-							const enlargeFooterButton = (btn: HTMLButtonElement) => {
-								btn.style.padding = '4px 12px';
-								btn.style.fontSize = '14px';
-							};
-
-							/** 手动配置底部（填写/修改区 + 操作按钮），自定义题库获取方式下显示 */
-							const manualFooter = h('div', { style: { width: '100%' } }, [
-								h('div', { className: 'separator secondary' }, '题库配置填写/修改区'),
-								pasteHelper,
-								textarea,
-								h('div', { style: { marginTop: '12px', fontSize: '12px' } }, [
-									// 解析器选项独占一行
-									h('div', { style: { marginBottom: '12px' } }, ['解析器：', select]),
-									// 清空题库配置左对齐，关闭/保存配置右对齐
-									h('div', { style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end' } }, [
-										h('button', '清空题库配置', (btn) => {
-											btn.className = 'modal-cancel-button';
-											enlargeFooterButton(btn);
-											btn.style.marginRight = 'auto';
-											btn.onclick = () => clearAnswererConfig();
-										}),
-										h('button', '关闭', (btn) => {
-											btn.className = 'modal-cancel-button';
-											enlargeFooterButton(btn);
-											btn.style.marginRight = '12px';
-											btn.onclick = () => modal?.remove();
-										}),
-										h('button', '保存配置', (btn) => {
-											btn.className = 'modal-confirm-button';
-											enlargeFooterButton(btn);
-											btn.onclick = async () => {
-												const value = textarea.value;
-
-												if (!value) {
-													$modal.alert({
-														content: h('div', '不能为空！')
-													});
-													return;
-												}
-												if (value.includes('adapter-service/search') && (select.value === 'TikuAdapter') === false) {
-													$modal.alert({
-														content: h('div', [
-															'检测到您可能正在使用 ',
-															h(
-																'a',
-																{ href: 'https://github.com/DokiDoki1103/tikuAdapter#readme' },
-																'TikuAdapter 题库'
-															),
-															'，但是您选择的解析器不是 TikuAdapter，请选择 TikuAdapter 解析器，并填写接口地址即可，例如：http://localhost:8060/adapter-service/search，或者忽略此警告。'
-														]),
-														confirmButtonText: '切换至 TikuAdapter 解析器，并识别接口地址',
-														onConfirm() {
-															const origin = textarea.value.match(/http:\/\/(.+)\/adapter-service\/search/)?.[1] || '';
-															textarea.value = `http://${origin}/adapter-service/search`;
-															select.value = 'TikuAdapter';
-														}
-													});
-													return;
-												}
-
-												try {
-													const awsResult: AnswererWrapper[] = [];
-													if (select.value === 'TikuAdapter') {
-														if (value.startsWith('http') === false) {
-															$modal.alert({
-																content: h('div', [
-																	'格式错误，TikuAdapter解析器只能解析 url 链接，请重新输入！或者查看：',
-																	h(
-																		'a',
-																		{ href: 'https://github.com/DokiDoki1103/tikuAdapter#readme' },
-																		'https://github.com/DokiDoki1103/tikuAdapter#readme'
-																	)
-																])
-															});
-															return;
-														}
-														select.value = '默认';
-														awsResult.push({
-															name: 'TikuAdapter题库',
-															url: value,
-															homepage: 'https://github.com/DokiDoki1103/tikuAdapter',
-															method: 'post',
-															type: 'GM_xmlhttpRequest',
-															contentType: 'json',
-															headers: {},
-															data: {
-																// eslint-disable-next-line no-template-curly-in-string
-																question: '${title}',
-																options: {
-																	handler: "return (env)=>env.options?.split('\\n')"
-																},
-																type: {
-																	handler:
-																		" return (env)=> env.type === 'single' ? 0 : env.type === 'multiple' ? 1 : env.type === 'completion' ? 3 : env.type === 'judgement' ? 4 : undefined"
-																}
-															},
-															handler: "return (res)=>res.answer.allAnswer.map(i=>([res.question,i.join('#')]))"
-														});
-													} else {
-														const contents = value
-															.split('###')
-															.map((i) => i.trim())
-															.filter(Boolean);
-														for (const content of contents) {
-															awsResult.push(...(await AnswerWrapperParser.from(content)));
-														}
-													}
-
-													await applyAws(awsResult);
-												} catch (e: any) {
-													$modal.alert({
-														content: h('div', [h('div', '解析失败，原因如下 :'), h('div', e.message)])
-													});
-												}
-											};
-										})
-									])
-								])
-							]);
-
-							/** 弹窗内容与底部：代码配置单页结构，已配置列表脱离 notes 独立展示 */
-							const modalContent = h('div', [guideCard, manualNotes, listContainer]);
-							const modalFooter = manualFooter;
-
-							const modal = $modal.prompt({
-								width: 600,
-								maskCloseable: false,
-								content: modalContent,
-								footer: modalFooter
-							});
-
-							// 题库变更（保存/清空）时重新渲染列表并自动检测延迟，弹窗关闭时注销监听
-							const awChangeListener = CommonProject.scripts.settings.onConfigChange(
-								'answererWrappers',
-								(_key, _value, remote) => {
-									if (remote === false) {
-										renderAnswererList();
-									}
-								}
-							);
-							if (modal) {
-								const originalRemove = modal.remove.bind(modal);
-								modal.remove = () => {
-									CommonProject.scripts.settings.offConfigChange(awChangeListener);
-									originalRemove();
-								};
-							}
-
-						};
-
-						// 主按钮（全局设置中唯一的配置按钮）直接打开代码配置弹窗（教程 + 手动填写）
-						this.onclick = () => openAnswererModal();
+						this.onclick = () => openAnswererConfigModal({ onChanged: (text) => (this.value = text) });
 					}
 				},
 				upload: {
@@ -1389,7 +973,8 @@ export const CommonProject = Project.create({
 										infos: result.searchInfos,
 										question: result.question,
 										options: result.options,
-										type: result.type
+										type: result.type,
+										onOpenAnswererSettings: () => openAnswererSettingsPanel()
 									})
 								]);
 							} else {
@@ -1480,7 +1065,8 @@ export const CommonProject = Project.create({
 				});
 
 				const search = async (value: string) => {
-					if (CommonProject.scripts.settings.cfg.answererWrappers.length === 0) {
+					const answererWrappers = CommonProject.scripts.settings.methods.getWorkOptions().answererWrappers;
+					if (answererWrappers.length === 0) {
 						$modal.alert({ content: '请先在 通用-全局设置 配置题库，才能进行在线搜题。' });
 						return;
 					}
@@ -1492,7 +1078,7 @@ export const CommonProject = Project.create({
 							title: value,
 							enableImageOptimize: CommonProject.scripts.settings.cfg.imageOptimize
 						});
-						const infos = await defaultAnswerWrapperHandler(CommonProject.scripts.settings.cfg.answererWrappers, env);
+						const infos = await defaultAnswerWrapperHandler(answererWrappers, env);
 
 						content.replaceChildren(
 							h(
@@ -1505,10 +1091,14 @@ export const CommonProject = Project.create({
 												(res) => [res.question, res.answer, res.extra_data] as [string, string, object]
 											),
 											homepage: info.homepage,
+											icon: info.icon,
 											name: info.name,
-											error: info.error
+											error: info.error,
+											extra: info.extra,
+											url: info.url
 										})),
-										question: value
+										question: value,
+										onOpenAnswererSettings: () => openAnswererSettingsPanel()
 									})
 								],
 								(div) => {

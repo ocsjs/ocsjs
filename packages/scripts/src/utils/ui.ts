@@ -1,8 +1,10 @@
 /* eslint-disable max-len */
-import { h, $ui, $gm, $message, ConfigElement } from 'easy-us';
+import { h, $ui, $gm, $message, $modal, ConfigElement } from 'easy-us';
 import { request, $ } from '@ocsjs/core';
 import type { AnswererWrapper } from '@ocsjs/core';
 import { $modalq } from './modal-queue';
+import { createReadonlyFeaturesView, fetchAnswererGui } from './extra.features';
+import { parseSafeHttpUrl } from './url';
 
 /**
  * OCS 通用 UI 组件库
@@ -153,6 +155,115 @@ function formatProbeLatency(r: AnswererProbeResult): string | undefined {
 	return r.latency !== undefined ? `延迟 ${r.latency}毫秒` : undefined;
 }
 
+/** 题库图标统一适配：图片仅允许安全 HTTP/HTTPS，文本最多 8 个字符，固定 16×16。 */
+export function createAnswererIcon(icon: unknown, className = 'aw-card-icon'): HTMLElement {
+	const raw = typeof icon === 'string' ? icon.trim() : '';
+	const imageUrl = parseSafeHttpUrl(raw);
+	if (imageUrl) {
+		const image = h('img', {
+			className: className + '-img',
+			src: imageUrl.toString(),
+			alt: '',
+			width: 16,
+			height: 16,
+			referrerPolicy: 'no-referrer'
+		});
+		image.setAttribute('aria-hidden', 'true');
+		return image;
+	}
+	const text = raw && !/^[a-z][a-z\d+.-]*:/i.test(raw) ? Array.from(raw).slice(0, 8).join('') : '🏠';
+	const label = h('span', { className }, text);
+	label.setAttribute('aria-hidden', 'true');
+	return label;
+}
+
+/** 题库卡片只读 GUI：信息弹窗、复合刷新、disabled 零请求和旧响应隔离。 */
+function createAnswererGuiSection(
+	item: AnswererWrapper,
+	handlers: AnswererListHandlers,
+	options: { description: HTMLElement; homepage?: string; onRefresh: () => void }
+) {
+	const view = createReadonlyFeaturesView({ placement: 'answerer-list' });
+	const status = h('span', { className: 'aw-gui-status' }, '等待加载');
+	const home = h(
+		'button',
+		{
+			className: 'base-style-button-secondary aw-gui-action',
+			title: options.homepage ? '打开题库主页' : '此题库未配置主页或地址无效',
+			disabled: !options.homepage
+		},
+		'🏠 主页'
+	);
+	home.onclick = (event) => {
+		event.stopPropagation();
+		if (options.homepage) window.open(options.homepage, '_blank', 'noopener,noreferrer');
+	};
+	const info = h('button', { className: 'base-style-button-secondary aw-gui-action' }, '📄 题库信息');
+	info.onclick = (event) => {
+		event.stopPropagation();
+		$modal.alert({ title: item.name, width: 480, content: options.description, confirmButtonText: '关闭' });
+	};
+	const refresh = h(
+		'button',
+		{ className: 'base-style-button-secondary aw-gui-refresh', title: '刷新控件并重新检测题库状态' },
+		'⟳ 刷新'
+	);
+	const section = h('section', { className: 'aw-gui-section' }, [
+		h('div', { className: 'aw-gui-toolbar' }, [home, info, status, refresh]),
+		view.body
+	]);
+	let generation = 0;
+
+	const setDisabledState = () => {
+		generation++;
+		view.update([]);
+		status.innerText = '已停用，启用后加载控件';
+		refresh.innerText = '⟳ 刷新';
+		refresh.disabled = true;
+	};
+
+	const load = async () => {
+		if (handlers.isDisabled(item.name)) {
+			setDisabledState();
+			return;
+		}
+		const current = ++generation;
+		refresh.disabled = true;
+		refresh.innerText = '加载中…';
+		status.innerText = '正在加载只读控件…';
+		try {
+			const data = await fetchAnswererGui(item);
+			if (current !== generation || handlers.isDisabled(item.name)) return;
+			view.update(data.features);
+			status.innerText = view.hasFeatures() ? '控件已更新' : '暂无只读控件';
+		} catch (error) {
+			if (current !== generation || handlers.isDisabled(item.name)) return;
+			view.update([]);
+			status.innerText = error instanceof Error ? error.message : '控件加载失败';
+		} finally {
+			if (current === generation) {
+				refresh.disabled = handlers.isDisabled(item.name);
+				refresh.innerText = '⟳ 刷新';
+			}
+		}
+	};
+
+	refresh.onclick = (event) => {
+		event.stopPropagation();
+		options.onRefresh();
+		load();
+	};
+	load();
+
+	return {
+		section,
+		onToggle(disabled: boolean) {
+			if (disabled) setDisabledState();
+			else load();
+		}
+	};
+}
+
 /**
  * 题库配置卡片列表
  *
@@ -201,12 +312,16 @@ export function createAnswererWrapperList(aw: AnswererWrapper[], handlers: Answe
 					? '连接超时（>10秒）'
 					: '题库配置 URL 无法解析';
 		};
+		let probeGeneration = 0;
 		/** 发起延迟探测（列表渲染 / 题库变更 / 重新启用时自动调用；非 GM 环境为空操作） */
 		const startProbe = () => {
 			if (!statusEl) return;
+			const generation = ++probeGeneration;
 			statusEl.replaceChildren(h('span', { className: 'aw-card-status probing' }, '检测中…'));
 			statusEl.title = '正在检测题库连接状态';
-			probeAnswerer(item, handlers.isDisabled(item.name)).then(renderStatus);
+			probeAnswerer(item, handlers.isDisabled(item.name)).then((result) => {
+				if (generation === probeGeneration) renderStatus(result);
+			});
 		};
 		startProbe();
 
@@ -226,8 +341,10 @@ export function createAnswererWrapperList(aw: AnswererWrapper[], handlers: Answe
 			const disabled = !checkbox.checked;
 			card.classList.toggle('disabled', disabled);
 			handlers.onToggle(item.name, disabled);
-			// 停用时直接标记，重新启用时自动探测
+			gui?.onToggle(disabled);
+			// 停用时直接标记并使旧探测失效，重新启用时自动探测
 			if (disabled) {
+				probeGeneration++;
 				renderStatus({ status: 'disabled' });
 			} else {
 				startProbe();
@@ -243,23 +360,49 @@ export function createAnswererWrapperList(aw: AnswererWrapper[], handlers: Answe
 			}
 		})();
 
-		/** 主页图标：点击进入题库主页（阻止冒泡，避免触发卡片展开） */
-		const hasHomepage = !!item.homepage && item.homepage !== '#';
+		/** 主页图标：仅允许 HTTP/HTTPS，非法地址不提供导航 */
+		const homepage = parseSafeHttpUrl(item.homepage)?.toString();
 		const homeLink = h(
-			'a',
+			homepage ? 'a' : 'span',
 			{
-				className: 'aw-card-home' + (hasHomepage ? '' : ' no-home'),
-				href: hasHomepage ? item.homepage! : 'javascript:void(0)',
-				target: '_blank',
-				title: hasHomepage ? '前往题库首页' : '此题库未配置首页'
+				className: 'aw-card-home' + (homepage ? '' : ' no-home'),
+				...(homepage ? { href: homepage, target: '_blank', rel: 'noopener noreferrer' } : {}),
+				title: homepage ? '前往题库首页' : '此题库未配置首页或地址无效'
 			},
-			'🏠'
+			[createAnswererIcon(item.icon)]
 		);
 		homeLink.onclick = (e) => e.stopPropagation();
+		const homepageDetail = homepage
+			? h('a', { href: homepage, target: '_blank', rel: 'noopener noreferrer' }, homepage)
+			: h('span', item.homepage ? '地址无效' : '无');
+		const safeHeaders = Object.fromEntries(
+			Object.entries(item.headers || {}).map(([key, value]) => [
+				key,
+				/^(accept|content-type)$/i.test(key) ? value : '***'
+			])
+		);
+		/** 配置 GUI 时，描述信息收纳到“题库信息”弹窗，卡片内容默认展示控件。 */
+		const descriptionRows = h('ul', { className: 'aw-card-rows' }, [
+			row('名字', item.name),
+			row('官网', homepageDetail),
+			row('接口', item.url),
+			row('请求方法', item.method),
+			row('请求类型', item.type),
+			row('请求头', JSON.stringify(safeHeaders, null, 4) || '无'),
+			row('请求体', JSON.stringify(item.data, null, 4) || '无')
+		]);
+		const gui = item.gui
+			? createAnswererGuiSection(item, handlers, {
+					description: descriptionRows,
+					homepage,
+					onRefresh: startProbe
+			  })
+			: undefined;
 
 		/** 卡片头：主页图标 + 名称 + 域名徽标 + 状态徽标 + 右侧开关 + 箭头，点击整行展开/收起 */
 		const card = createAccordionCard({
 			className: 'aw-card' + (handlers.isDisabled(item.name) ? ' disabled' : ''),
+			expanded: !!item.gui,
 			header: [
 				homeLink,
 				h('span', { className: 'aw-card-name' }, item.name),
@@ -267,22 +410,7 @@ export function createAnswererWrapperList(aw: AnswererWrapper[], handlers: Answe
 				...(statusEl ? [statusEl] : [])
 			],
 			headerTrailing: [switchWrapper],
-			body: [
-				h('ul', { className: 'aw-card-rows' }, [
-					row('名字', item.name),
-					row(
-						'官网',
-						h('span', {
-							innerHTML: `<a target="_blank" href=${item.homepage}>${item.homepage || '无'}</a>`
-						})
-					),
-					row('接口', item.url),
-					row('请求方法', item.method),
-					row('请求类型', item.type),
-					row('请求头', JSON.stringify(item.headers, null, 4) || '无'),
-					row('请求体', JSON.stringify(item.data, null, 4) || '无')
-				])
-			]
+			body: [gui ? gui.section : descriptionRows]
 		});
 
 		return card;

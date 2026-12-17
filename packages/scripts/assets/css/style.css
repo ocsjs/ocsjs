@@ -125,15 +125,19 @@ hr {
   box-shadow: none;
 }
 .base-style-button-secondary {
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
   color: #606266;
   background-color: white;
   border: 1px solid #dcdcdc;
@@ -211,15 +215,19 @@ header-element .extra-menu-bar {
   display: none;
 }
 header-element .extra-menu-bar .script-panel-link {
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
   color: #606266;
   background-color: white;
   border: 1px solid #dcdcdc;
@@ -629,15 +637,19 @@ script-panel-element + script-panel-element {
   padding: 0px;
 }
 .configs .configs-body config-element .config-wrapper input[type='button'] {
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
   width: auto;
   padding: 4px 12px;
 }
@@ -874,15 +886,19 @@ modal-element .modal-input:hover {
   background-color: #ebeef4;
 }
 modal-element .modal-cancel-button {
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
   color: gray;
   background-color: white;
   border: 1px solid #dcdcdc;
@@ -916,15 +932,19 @@ modal-element .modal-cancel-button:disabled:active {
   box-shadow: none;
 }
 modal-element .modal-confirm-button {
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
 }
 modal-element .modal-confirm-button:active {
   box-shadow: 0px 0px 8px rgba(43, 103, 255, 0.65);
@@ -1485,9 +1505,9 @@ container-element.edge-snapping {
 /** ===== 通用 mixin ===== */
 /** 输入控件焦点样式 */
 /** 输入控件焦点样式（非 checkbox/radio 时填充白底） */
-/** 按钮基础样式 */
+/** 主按钮 Flat 样式：纯色表面，无立体阴影或位移动效 */
 /** 按钮状态样式（需在次级样式之前调用，保证次级 hover 覆盖默认 hover） */
-/** 次级按钮样式（白底灰边） */
+/** 次要按钮 Flat 样式：白底灰边，无渐变、立体阴影或位移 */
 /** 标签配色 */
 a {
   color: #2b67ff;
@@ -1510,18 +1530,22 @@ a {
  * 因此这两个类的状态规则必须保持扁平写法（单独定义），不能嵌套在类内部。
  */
 .base-style-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
 }
 .base-style-button:active {
-  box-shadow: 0px 0px 8px rgba(43, 103, 255, 0.65);
+  background-color: #0c51ff;
+  border-color: #0c51ff;
 }
 .base-style-button:hover {
   background-color: #5e8cff;
@@ -1531,33 +1555,40 @@ a {
   background-color: #abc2ff;
   border-color: #abc2ff;
   color: white;
+  opacity: 0.65;
   cursor: not-allowed !important;
 }
 .base-style-button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
   color: #606266;
   background-color: white;
   border: 1px solid #dcdcdc;
 }
 .base-style-button-secondary:active {
-  box-shadow: 0px 0px 8px rgba(43, 103, 255, 0.65);
+  color: #4e5969;
+  background-color: #f2f3f5;
+  border-color: #c0c4cc;
 }
 .base-style-button-secondary:hover {
   background-color: #5e8cff;
   border-color: #5e8cff;
 }
 .base-style-button-secondary:disabled {
-  background-color: #abc2ff;
-  border-color: #abc2ff;
-  color: white;
+  color: #a0a5ad;
+  background-color: #f5f7fa;
+  border-color: #e4e7ed;
+  opacity: 0.65;
   cursor: not-allowed !important;
 }
 .base-style-button-secondary:hover {
@@ -1566,15 +1597,18 @@ a {
   background-color: rgba(43, 103, 255, 0.06);
 }
 header-element .extra-menu-bar .script-panel-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
   color: #606266;
   background-color: white;
   border: 1px solid #dcdcdc;
@@ -1582,7 +1616,8 @@ header-element .extra-menu-bar .script-panel-link {
   margin-bottom: 0px;
 }
 header-element .extra-menu-bar .script-panel-link:active {
-  box-shadow: 0px 0px 8px rgba(43, 103, 255, 0.65);
+  background-color: #0c51ff;
+  border-color: #0c51ff;
 }
 header-element .extra-menu-bar .script-panel-link:hover {
   background-color: #5e8cff;
@@ -1592,6 +1627,7 @@ header-element .extra-menu-bar .script-panel-link:disabled {
   background-color: #abc2ff;
   border-color: #abc2ff;
   color: white;
+  opacity: 0.65;
   cursor: not-allowed !important;
 }
 header-element .extra-menu-bar .script-panel-link:hover {
@@ -1678,20 +1714,24 @@ header-element .dropdown.active .dropdown-trigger-element {
   background-color: white !important;
 }
 .configs .configs-body config-element .config-wrapper input[type='button'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
   width: auto;
   padding: 4px 12px;
 }
 .configs .configs-body config-element .config-wrapper input[type='button']:active {
-  box-shadow: 0px 0px 8px rgba(43, 103, 255, 0.65);
+  background-color: #0c51ff;
+  border-color: #0c51ff;
 }
 .configs .configs-body config-element .config-wrapper input[type='button']:hover {
   background-color: #5e8cff;
@@ -1701,6 +1741,7 @@ header-element .dropdown.active .dropdown-trigger-element {
   background-color: #abc2ff;
   border-color: #abc2ff;
   color: white;
+  opacity: 0.65;
   cursor: not-allowed !important;
 }
 .configs .configs-body config-element .config-wrapper input[type='checkbox']:checked {
@@ -1735,45 +1776,56 @@ modal-element .modal-input:focus:not([type='checkbox'], [type='radio']) {
   background-color: white !important;
 }
 modal-element .modal-cancel-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
-  color: gray;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  color: #606266;
   background-color: white;
   border: 1px solid #dcdcdc;
 }
 modal-element .modal-cancel-button:active {
-  box-shadow: 0px 0px 8px rgba(43, 103, 255, 0.65);
+  color: #4e5969;
+  background-color: #f2f3f5;
+  border-color: #c0c4cc;
 }
 modal-element .modal-cancel-button:hover {
-  background-color: #5e8cff;
-  border-color: #5e8cff;
+  color: #2b67ff;
+  border-color: #91b0ff;
+  background-color: rgba(43, 103, 255, 0.06);
 }
 modal-element .modal-cancel-button:disabled {
-  background-color: #abc2ff;
-  border-color: #abc2ff;
-  color: white;
+  color: #a0a5ad;
+  background-color: #f5f7fa;
+  border-color: #e4e7ed;
+  opacity: 0.65;
   cursor: not-allowed !important;
 }
 modal-element .modal-confirm-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   appearance: none;
   -moz-appearance: none;
   -webkit-appearance: none;
   border-radius: 4px;
+  color: white;
   background-color: #2b67ff;
   border: 1px solid #2b67ff;
-  color: white;
   cursor: pointer !important;
-  transition: all 0.2s ease;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
 }
 modal-element .modal-confirm-button:active {
-  box-shadow: 0px 0px 8px rgba(43, 103, 255, 0.65);
+  background-color: #0c51ff;
+  border-color: #0c51ff;
 }
 modal-element .modal-confirm-button:hover {
   background-color: #5e8cff;
@@ -1783,6 +1835,7 @@ modal-element .modal-confirm-button:disabled {
   background-color: #abc2ff;
   border-color: #abc2ff;
   color: white;
+  opacity: 0.65;
   cursor: not-allowed !important;
 }
 /** ===== 题库状态列表 ===== */
@@ -2129,7 +2182,7 @@ header-element .profile {
   gap: 8px;
 }
 modal-element .modal-cancel-button:hover {
-  color: white;
+  color: #2b67ff;
 }
 /** ===== 题库配置弹窗组件（src/utils/ui.ts 配套样式） ===== */
 /** ===== 通用口风琴卡片（下拉展开/收起列表组件） =====
@@ -2216,6 +2269,9 @@ modal-element .modal-cancel-button:hover {
   padding: 0 8px;
 }
 .aw-card-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   text-decoration: none;
   font-size: 13px;
@@ -2224,6 +2280,42 @@ modal-element .modal-cancel-button:hover {
 .aw-card-home.no-home {
   opacity: 0.4;
   cursor: default;
+}
+.aw-card-icon,
+.search-info-answerer-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  max-width: 16px;
+  max-height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+  overflow: hidden;
+}
+.aw-card-icon-img,
+.search-info-answerer-icon-img {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  max-width: 16px;
+  max-height: 16px;
+  object-fit: contain;
+}
+.search-info-answerer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-decoration: none;
+}
+.search-info-answerer > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .aw-card-status-group {
   display: inline-flex;
@@ -2329,47 +2421,39 @@ modal-element .modal-cancel-button:hover {
   color: #c1c9d4;
   font-size: 12px;
 }
-/** ===== 题库配置获取方式卡片（代码配置弹窗顶部，左右并排，3D 按钮式立体层次） ===== */
+/** ===== 题库配置获取方式卡片（代码配置弹窗顶部，左右并排，Flat 样式） ===== */
 .aw-method-cards {
   display: flex;
   gap: 12px;
   margin-bottom: 12px;
 }
-/**
- * 单个方式卡片：整卡可点击。
- * 3D 层次 = 顶部渐变高光（受光面）+ 底部实色边（按钮厚度）+ 环境投影（悬浮感）；
- * hover 上浮加厚底边，active 下压变薄底边，模拟物理按压。
- */
+/** 单个方式卡片：整卡可点击，使用纯色背景和边框反馈，不使用立体效果。 */
 .aw-method-card {
   flex: 1;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  background: linear-gradient(180deg, #ffffff 0%, #f1f4f8 100%);
+  background-color: #fff;
   border: 1px solid #dfe5ec;
   border-radius: 10px;
   cursor: pointer;
   user-select: none;
-  box-shadow: 0 3px 0 #d3dae3, 0 6px 12px rgba(31, 35, 41, 0.06);
-  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .aw-method-card:hover {
-  transform: translateY(-2px);
   border-color: #91b0ff;
-  box-shadow: 0 5px 0 #d3dae3, 0 12px 20px rgba(31, 35, 41, 0.1);
+  background-color: #f8fafc;
 }
 .aw-method-card:hover .aw-method-card-title {
   color: #2b67ff;
 }
 .aw-method-card:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 #d3dae3, 0 3px 6px rgba(31, 35, 41, 0.08);
+  background-color: #f1f4f8;
 }
 .aw-method-card.primary {
-  background: linear-gradient(180deg, #5484ff 0%, #2b67ff 100%);
+  background-color: #2b67ff;
   border-color: #2b67ff;
-  box-shadow: 0 3px 0 #0040e3, 0 6px 14px rgba(43, 103, 255, 0.3);
 }
 .aw-method-card.primary .aw-method-card-title {
   color: #fff;
@@ -2378,21 +2462,19 @@ modal-element .modal-cancel-button:hover {
   color: rgba(255, 255, 255, 0.78);
 }
 .aw-method-card.primary:hover {
-  background: linear-gradient(180deg, #729aff 0%, #3a72ff 100%);
-  border-color: #3a72ff;
-  box-shadow: 0 5px 0 #0040e3, 0 12px 22px rgba(43, 103, 255, 0.38);
+  background-color: #5e8cff;
+  border-color: #5e8cff;
 }
 .aw-method-card.primary:hover .aw-method-card-title {
   color: #fff;
 }
 .aw-method-card.primary:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 #0040e3, 0 3px 6px rgba(43, 103, 255, 0.25);
+  background-color: #0c51ff;
+  border-color: #0c51ff;
 }
 .aw-method-card-icon {
   font-size: 22px;
   flex: none;
-  filter: drop-shadow(0 1px 1px rgba(31, 35, 41, 0.25));
 }
 .aw-method-card-body {
   min-width: 0;
@@ -2468,5 +2550,244 @@ modal-element .modal-cancel-button:hover {
 }
 .text-secondary {
   color: #606266;
+  font-size: 12px;
+}
+/** ===== 第二版只读题库控件 ===== */
+.search-extra-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #e8edf3;
+  border-radius: 6px;
+}
+.search-extra-text {
+  font-size: 12px;
+  line-height: 20px;
+  color: #4e5969;
+  overflow-wrap: anywhere;
+}
+.search-extra-label {
+  margin-right: 6px;
+  color: #8a94a6;
+}
+.search-extra-progress {
+  display: block;
+  width: 120px;
+  max-width: 160px;
+  height: 8px;
+  accent-color: #2b67ff;
+}
+.search-extra-alert {
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.search-extra-alert.success {
+  color: #2e7d4f;
+  background: #e8f7ee;
+  border-color: #b9e5c8;
+}
+.search-extra-alert.info {
+  color: #3f5de0;
+  background: #eef2ff;
+  border-color: #cbd5f8;
+}
+.search-extra-alert.warn {
+  color: #b26a00;
+  background: #fdf3e5;
+  border-color: #f2d6a7;
+}
+.search-extra-alert.error {
+  color: #c0392b;
+  background: #fdeeee;
+  border-color: #f5c6c6;
+}
+.search-extra-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.search-extra-divider {
+  display: block;
+  height: 1px;
+  background: #e8edf3;
+}
+.search-extra-divider.with-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: 18px;
+  background: transparent;
+  color: #8a94a6;
+  font-size: 11px;
+  line-height: 18px;
+}
+.search-extra-divider.with-text::before,
+.search-extra-divider.with-text::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e8edf3;
+}
+.search-extra-divider-text {
+  max-width: 80%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-extra-warnings {
+  color: #b26a00;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.search-extra-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: none;
+  max-width: 160px;
+  min-height: 24px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  text-decoration: none;
+  appearance: none;
+  transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.search-extra-btn.mini {
+  min-height: 20px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 16px;
+}
+.search-extra-btn.small {
+  min-height: 24px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.search-extra-btn.medium {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.search-extra-btn.large {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 24px;
+}
+.search-extra-btn.square {
+  border-radius: 4px;
+}
+.search-extra-btn.circle {
+  border-radius: 50%;
+}
+.search-extra-btn.round {
+  border-radius: 999px;
+}
+.search-extra-btn.primary {
+  color: #fff;
+  background-color: #2b67ff;
+  border-color: #2b67ff;
+}
+.search-extra-btn.primary:hover:not(.disabled) {
+  color: #fff;
+  background-color: #5e8cff;
+  border-color: #5e8cff;
+}
+.search-extra-btn.primary:active:not(.disabled) {
+  background-color: #0c51ff;
+  border-color: #0c51ff;
+}
+.search-extra-btn.secondary {
+  color: #4e5969;
+  background-color: #f2f3f5;
+  border-color: transparent;
+}
+.search-extra-btn.secondary:hover:not(.disabled) {
+  color: #1d2129;
+  background-color: #e5e6eb;
+  border-color: transparent;
+}
+.search-extra-btn.secondary:active:not(.disabled) {
+  background-color: #d8dce3;
+}
+.search-extra-btn.outline {
+  color: #5a6b85;
+  background: transparent;
+  border-color: #e4e7ed;
+  box-shadow: none;
+}
+.search-extra-btn.outline:hover:not(.disabled) {
+  color: #2b67ff;
+  border-color: #2b67ff;
+}
+.search-extra-btn.text {
+  color: #2b67ff;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.search-extra-btn.text:hover:not(.disabled) {
+  border-color: #2b67ff;
+}
+.search-extra-btn.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.search-extra-btn.blue {
+  color: #3f5de0;
+}
+.search-extra-btn.gray {
+  color: #969696;
+}
+.search-extra-btn.red {
+  color: #c0392b;
+}
+.search-extra-btn.green {
+  color: #2e7d4f;
+}
+.search-extra-btn.orange {
+  color: #d48806;
+}
+.aw-gui-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.aw-gui-status {
+  flex: 1;
+  color: #5a6b85;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.aw-gui-action,
+.aw-gui-refresh {
+  padding: 2px 8px;
   font-size: 12px;
 }

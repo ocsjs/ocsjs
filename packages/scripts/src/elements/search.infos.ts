@@ -1,7 +1,9 @@
 import { SimplifyWorkResult, splitAnswer, $, QuestionTypes } from '@ocsjs/core';
 import { $ui, h, $message } from 'easy-us';
 import { createQuestionTitleExtra } from '../utils';
-import { createAccordionCard } from '../utils/ui';
+import { createAccordionCard, createAnswererIcon } from '../utils/ui';
+import { createReadonlyFeaturesView } from '../utils/extra.features';
+import { parseSafeHttpUrl } from '../utils/url';
 
 /**
  * 图片链接正则
@@ -62,6 +64,9 @@ export class SearchInfosElement extends HTMLElement {
 
 	type: QuestionTypes;
 
+	/** 打开题库配置弹窗；未注入时不显示设置按钮 */
+	onOpenAnswererSettings?: (info: SimplifyWorkResult['searchInfos'][number]) => void;
+
 	connectedCallback() {
 		const question = transformImgLinkOfQuestion(this.question || '无');
 
@@ -101,11 +106,22 @@ export class SearchInfosElement extends HTMLElement {
 
 		this.append(
 			...this.infos.map((info) => {
-				// 题库主页链接：点击跳转，不触发卡片展开/收起
+				// 题库主页仅允许安全 HTTP/HTTPS 链接
+				const homepage = parseSafeHttpUrl(info.homepage)?.toString();
 				const homeLink = $ui.tooltip(
-					h('a', { href: info.homepage, innerText: info.name, target: '_blank', title: '点击前往题库官网' })
+					h(
+						homepage ? 'a' : 'span',
+						{
+							className: 'search-info-answerer',
+							...(homepage ? { href: homepage, target: '_blank', rel: 'noopener noreferrer' } : {}),
+							title: homepage ? '点击前往题库官网' : '题库官网地址无效或未配置'
+						},
+						[createAnswererIcon(info.icon, 'search-info-answerer-icon'), h('span', info.name)]
+					)
 				);
 				homeLink.onclick = (e) => e.stopPropagation();
+				const featureView = createReadonlyFeaturesView({ placement: 'search-result' });
+				featureView.update(info.extra?.features ?? []);
 
 				// 口风琴式下拉卡片：点击头部整行展开/收起搜索结果（组件见 utils/ui.ts，默认展开）
 				return createAccordionCard({
@@ -130,13 +146,32 @@ export class SearchInfosElement extends HTMLElement {
 								},
 								'📋'
 							)
-						)
+						),
+						...(this.onOpenAnswererSettings
+							? [
+									$ui.tooltip(
+										h(
+											'span',
+											{
+												className: 'search-info-settings',
+												title: '打开题库配置',
+												onclick: (event) => {
+													event.preventDefault();
+													event.stopPropagation();
+													this.onOpenAnswererSettings?.(info);
+												}
+											},
+											'⚙️'
+										)
+									)
+							  ]
+							: [])
 					],
 					body: (info.error
 						? /** 显示错误信息 */
 						  [h('span', { className: 'error' }, [info.error || '网络错误或者未知错误'])]
-						: /** 显示结果列表 */
-						  []
+						: /** 只读控件位于答案结果上方 */
+						  [featureView.body]
 					).concat([
 						...info.results.map((ans) => {
 							const title = transformImgLinkOfQuestion(ans[0] || this.question || '无');
