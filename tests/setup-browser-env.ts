@@ -12,6 +12,14 @@
  */
 require('browser-env')();
 
+// browser-env 所用旧 DOM 实现缺少 replaceChildren，补齐测试环境的标准行为。
+if (!Element.prototype.replaceChildren) {
+	Element.prototype.replaceChildren = function (...nodes: (Node | string)[]) {
+		this.innerHTML = '';
+		this.append(...nodes);
+	};
+}
+
 // @ts-ignore - 构建管线也需要 unsafeWindow
 globalThis.unsafeWindow = {};
 
