@@ -608,7 +608,10 @@ export function simplifyWorkResult(
 				error: sr.error,
 				name: sr.name,
 				homepage: sr.homepage,
-				results: sr.results.map((ans) => [ans.question, ans.answer, ans.extra_data || {}])
+				icon: sr.icon,
+				results: sr.results.map((ans) => [ans.question, ans.answer, ans.extra_data || {}]),
+				extra: sr.extra,
+				url: sr.url
 			})) || []
 	};
 }

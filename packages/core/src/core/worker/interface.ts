@@ -113,10 +113,16 @@ export interface SimplifyWorkResult {
 		name: SearchInformation['name'];
 		/** 题库链接 */
 		homepage?: SearchInformation['homepage'];
+		/** 题库图标 */
+		icon?: SearchInformation['icon'];
 		/** 题库搜索错误信息 */
 		error?: string;
 		/** 搜索结果 [题目，答案，额外数据] */
 		results: [string, string, object][];
+		/** 题库级只读附加数据 */
+		extra?: SearchInformation['extra'];
+		/** 实际题库接口地址 */
+		url?: string;
 	}[];
 }
 

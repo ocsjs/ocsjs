@@ -19,16 +19,15 @@ export function request<T extends 'json' | 'text'>(
 		 * 不传时保持原行为（GM 分支仅 200 resolve，fetch 分支不校验状态码）。
 		 */
 		anyStatus?: boolean;
+		/** 请求超时毫秒数；fetch 使用 AbortController，GM 使用原生 timeout。 */
+		timeout?: number;
 	}
 ): Promise<T extends 'json' ? any : string> {
 	return new Promise((resolve, reject) => {
 		try {
-			/** 默认参数 */
 			const { responseType = 'json', method = 'get', type = 'fetch', data = {}, headers = {} } = opts || {};
-			/** 环境变量 */
 			const env = $.isInBrowser() ? 'browser' : 'node';
 
-			/** 如果是跨域模式并且是浏览器环境 */
 			if (type === 'GM_xmlhttpRequest' && env === 'browser') {
 				if (typeof GM_xmlhttpRequest !== 'undefined') {
 					const contentType = headers['Content-Type'] || headers['content-type'];
@@ -45,9 +44,14 @@ export function request<T extends 'json' | 'text'>(
 						data: requestData,
 						headers: Object.keys(headers).length ? headers : undefined,
 						responseType: responseType === 'json' ? 'json' : undefined,
+						timeout: opts.timeout,
 						onload: (response) => {
 							if (opts.anyStatus) {
-								resolve({ status: response.status, responseText: response.responseText || '' } as any);
+								resolve({
+									status: response.status,
+									responseText: response.responseText || '',
+									finalUrl: response.finalUrl || url
+								} as any);
 								return;
 							}
 							if (response.status === 200) {
@@ -67,32 +71,46 @@ export function request<T extends 'json' | 'text'>(
 						onerror: (err) => {
 							console.error('GM_xmlhttpRequest error', err);
 							reject(err);
-						}
+						},
+						ontimeout: () => reject(new Error('请求超时'))
 					});
 				} else {
 					reject(new Error('GM_xmlhttpRequest is not defined'));
 				}
 			} else {
 				const fet: typeof fetch = env === 'node' ? require('node-fetch').default : fetch;
+				const controller = opts.timeout && opts.timeout > 0 ? new AbortController() : undefined;
+				let timedOut = false;
+				const timer = controller
+					? setTimeout(() => {
+							timedOut = true;
+							controller.abort();
+					  }, opts.timeout)
+					: undefined;
 
-				fet(url, { body: method === 'post' ? JSON.stringify(data) : undefined, method, headers })
-					.then((response) => {
+				fet(url, {
+					body: method === 'post' ? JSON.stringify(data) : undefined,
+					method,
+					headers,
+					signal: controller?.signal
+				})
+					.then(async (response) => {
 						if (opts.anyStatus) {
-							response
-								.text()
-								.then((text) => resolve({ status: response.status, responseText: text } as any))
-								.catch(reject);
+							const text = await response.text();
+							resolve({ status: response.status, responseText: text, finalUrl: response.url || url } as any);
 							return;
 						}
 						if (responseType === 'json') {
-							response.json().then(resolve).catch(reject);
+							resolve(await response.json());
 						} else {
-							// @ts-ignore
-							response.text().then(resolve).catch(reject);
+							resolve(await response.text());
 						}
 					})
 					.catch((error) => {
-						reject(new Error(error));
+						reject(new Error(timedOut ? '请求超时' : error));
+					})
+					.finally(() => {
+						if (timer) clearTimeout(timer);
 					});
 			}
 		} catch (error) {
