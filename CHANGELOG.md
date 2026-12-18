@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.10.7](https://github.com/ocsjs/ocsjs/compare/5.10.6...5.10.7) (2026-12-18)
+
+
+### 🐛 问题修复
+
+* 修复上个版本职教云作业无法选择选项的BUG ([6279ba3](https://github.com/ocsjs/ocsjs/commit/6279ba3422013f6c11faf2b973df96e81eb60602))
+* 合并 release 工作流为单一 workflow 并修复行尾配置 ([d07cad4](https://github.com/ocsjs/ocsjs/commit/d07cad4a7ffb5948e0b384ecf65c142c8b69e44f))
+
 ## [5.10.6](https://github.com/ocsjs/ocsjs/compare/5.10.5...5.10.6) (2026-12-18)
 
 
