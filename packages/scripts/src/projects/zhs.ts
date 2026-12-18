@@ -1296,6 +1296,14 @@ export const ZHSProject = Project.create({
 							for (let index = start_index + 1; index < cards.length; index++) {
 								const card = cards[index];
 
+								// 智能模式下跳过章内选学资源
+								if (this.cfg.switchMode === 'job') {
+									const section = card.closest('.resources-section');
+									if (section?.querySelector('.resources-detail-title')?.textContent?.includes('选学')) {
+										continue;
+									}
+								}
+
 								if (this.cfg.restudy) {
 									target_el = card;
 									break;
