@@ -6,7 +6,7 @@ import { $msgwc, CommonWorkOptions, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { $console, BackgroundProject } from './background';
 import { CommonProject } from './common';
-import { commonWork, createCommonAnswerer, simplifyWorkResult } from '../utils/work';
+import { commonWork, createCommonAnswerer, extractTextWithImages, simplifyWorkResult } from '../utils/work';
 
 type CourseType = {
 	levelName: string;
@@ -658,7 +658,10 @@ async function waitForQuestions() {
 	);
 }
 
-function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
+function workOrExam(
+	workType: 'work' | 'exam',
+	{ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions
+) {
 	$message.info({ content: '开始作业' });
 	CommonProject.scripts.workResults.methods.init({
 		questionPositionSyncHandlerType: 'zjy'
@@ -666,42 +669,42 @@ function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, a
 
 	const titleTransform = (titles: (HTMLElement | null)[]) => {
 		return titles
-			.filter((t) => t?.innerText)
-			.map((t) => t?.innerText)
+			.filter((t) => !!t && (!!t.textContent?.trim() || !!t.querySelector('img')))
+			.map((t) => (t ? extractTextWithImages(t).text.replace(/\s+/g, ' ').trim() : ''))
+			.filter(Boolean)
 			.join(',');
 	};
 
 	const worker = new OCSWorker({
 		root: '.subjectDet',
 		elements: {
-			titles: type === 'work' ? 'h2,h3,h4,h5,h6' : '.titleTest span:not(.xvhao)',
-			options: '.optionList div , .tkInput .el-input, .tkInput .el-textarea'
+			titles: workType === 'work' ? 'h2,h3,h4,h5,h6' : '.titleTest span:not(.xvhao)',
+			options: '.optionList .htmlP, .tkInput .el-input, .tkInput .el-textarea'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
 			titleTransform: (elements, _ctx) => titleTransform(elements.titles),
+			optionsTransform: (elements) =>
+				(elements.options ?? [])
+					.filter(Boolean)
+					.map((o: HTMLElement) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim())
+					.join('\n'),
 			answererWrappers,
 			period
 		}),
 		work: {
+			optionText: (o) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim(),
 			type(ctx) {
-				const options = ctx.elements.options;
-
-				const radio_len = options
-					.map((o) => o.querySelector('[type="radio"]'))
-					.reduce((a, b) => {
-						return a + (b ? 1 : 0);
-					}, 0);
-
-				return radio_len > 0
-					? radio_len === 2
-						? 'judgement'
-						: 'single'
-					: options.some((o) => o.querySelector('[type="checkbox"]'))
+				const typeText = $qs(ctx.root, '.titleTwo')?.innerText || '单选';
+				return typeText.includes('单选')
+					? 'single'
+					: typeText.includes('判断')
+					? 'judgement'
+					: typeText.includes('多选')
 					? 'multiple'
-					: options.some((o) => o.querySelector('[type="text"]')) || options.some((o) => o.querySelector('textarea'))
+					: ['填空', '问答', '客观'].some((s) => typeText.includes(s))
 					? 'completion'
 					: undefined;
 			},
