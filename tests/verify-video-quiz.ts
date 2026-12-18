@@ -36,7 +36,10 @@ for (const c of cases) {
 	const options = Array.from(root.querySelectorAll<HTMLLabelElement>('.ans-videoquiz-opt label'));
 	const inputs = options.map((o) => o.control);
 	check(`选项数量=${c.expectOptions}`, options.length === c.expectOptions, options.length);
-	check('label.control 全部命中 input', inputs.every((i) => i?.tagName === 'INPUT'));
+	check(
+		'label.control 全部命中 input',
+		inputs.every((i) => i?.tagName === 'INPUT')
+	);
 	check(`题型=${c.expectType}`, inputs[0]?.getAttribute('type') === c.expectType, inputs[0]?.getAttribute('type'));
 
 	// 新实现：精确 .tkItem_title 提取

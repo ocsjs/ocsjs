@@ -665,7 +665,6 @@ export const CommonProject = Project.create({
 									originalRemove();
 								};
 							}
-
 						};
 
 						// 主按钮（全局设置中唯一的配置按钮）直接打开代码配置弹窗（教程 + 手动填写）
