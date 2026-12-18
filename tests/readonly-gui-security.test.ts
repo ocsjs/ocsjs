@@ -135,6 +135,12 @@ async function main() {
 		'题库卡片图片图标限制为 16×16',
 		cardIcon?.getAttribute('width') === '16' && cardIcon.getAttribute('height') === '16'
 	);
+	cardIcon!.dispatchEvent(new window.Event('error'));
+	assert(
+		'卡片图片加载失败时回退 emoji',
+		!card.querySelector('.aw-card-icon-img') &&
+			(card.querySelector('.aw-card-icon') as HTMLElement)?.textContent === '🏠'
+	);
 	const refresh = card.querySelector<HTMLButtonElement>('.aw-gui-refresh')!;
 	const checkbox = card.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 	assert('disabled 时刷新按钮不可用', refresh.disabled);

@@ -105,6 +105,20 @@ assert(
 	valid.every((feature) => !!feature.tooltip)
 );
 assert('divider 保留居中文本', valid[4].type === 'divider' && valid[4].text === '分组标题');
+
+const configView = createReadonlyFeaturesView({ placement: 'answerer-list' });
+configView.update(valid);
+document.body.append(configView.body);
+assert('配置弹窗根元素使用 gui-extra-boddy', configView.body.classList.contains('gui-extra-boddy'));
+assert(
+	'配置弹窗子控件统一使用 gui-extra 前缀',
+	!!configView.body.querySelector('.gui-extra-row') &&
+		!!configView.body.querySelector('.gui-extra-btn') &&
+		!!configView.body.querySelector('.gui-extra-divider-text')
+);
+assert('配置弹窗不包含 search-extra 类名', !configView.body.querySelector('[class*="search-extra-"]'));
+configView.body.remove();
+
 assert(
 	'tooltip 超过 200 字符时整条拒绝',
 	validateReadonlyFeatures([{ type: 'text', text: 'x', tooltip: 'x'.repeat(201) }], 'search-result').length === 0
@@ -229,6 +243,12 @@ const searchIcon = searchInfos.querySelector<HTMLImageElement>('.search-info-ans
 assert(
 	'搜索结果图片图标限制为 16×16',
 	searchIcon?.getAttribute('width') === '16' && searchIcon.getAttribute('height') === '16'
+);
+searchIcon!.dispatchEvent(new window.Event('error'));
+assert(
+	'搜索图片加载失败时回退 emoji',
+	!searchInfos.querySelector('.search-info-answerer-icon-img') &&
+		(searchInfos.querySelector('.search-info-answerer-icon') as HTMLElement)?.textContent === '🏠'
 );
 searchInfos.remove();
 

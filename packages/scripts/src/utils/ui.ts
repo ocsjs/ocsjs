@@ -169,6 +169,10 @@ export function createAnswererIcon(icon: unknown, className = 'aw-card-icon'): H
 			referrerPolicy: 'no-referrer'
 		});
 		image.setAttribute('aria-hidden', 'true');
+		image.onerror = () => {
+			const fallback = createAnswererIcon(undefined, className);
+			image.parentNode?.replaceChild(fallback, image);
+		};
 		return image;
 	}
 	const text = raw && !/^[a-z][a-z\d+.-]*:/i.test(raw) ? Array.from(raw).slice(0, 8).join('') : '🏠';
@@ -198,7 +202,11 @@ function createAnswererGuiSection(
 		event.stopPropagation();
 		if (options.homepage) window.open(options.homepage, '_blank', 'noopener,noreferrer');
 	};
-	const info = h('button', { className: 'base-style-button-secondary aw-gui-action' }, '📄 题库信息');
+	const info = h(
+		'button',
+		{ className: 'base-style-button-secondary aw-gui-action', style: { /** 已经有gap控制间隔 */ marginLeft: '0px' } },
+		'📄 题库信息'
+	);
 	info.onclick = (event) => {
 		event.stopPropagation();
 		$modal.alert({ title: item.name, width: 480, content: options.description, confirmButtonText: '关闭' });

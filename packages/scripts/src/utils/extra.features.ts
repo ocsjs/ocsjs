@@ -307,7 +307,12 @@ export interface ReadonlyFeaturesView {
 }
 
 export function createReadonlyFeaturesView(ctx: ReadonlyFeaturesRenderContext): ReadonlyFeaturesView {
-	const body = h('div', { className: 'search-extra-body', style: { display: 'none' } });
+	const classPrefix = ctx.placement === 'answerer-list' ? 'gui-extra' : 'search-extra';
+	const featureClass = (name: string) => `${classPrefix}-${name}`;
+	const body = h('div', {
+		className: featureClass(ctx.placement === 'answerer-list' ? 'boddy' : 'body'),
+		style: { display: 'none' }
+	});
 	let visibleFeatures: SearchExtraFeature[] = [];
 	let lastErrors: string[] = [];
 
@@ -315,7 +320,7 @@ export function createReadonlyFeaturesView(ctx: ReadonlyFeaturesRenderContext): 
 		const href = feature.href ?? feature.action?.url;
 		if (!href) return undefined;
 		const className = [
-			'search-extra-btn',
+			featureClass('btn'),
 			feature.variant ?? 'secondary',
 			feature.size ?? 'small',
 			feature.shape ?? 'square',
@@ -344,16 +349,16 @@ export function createReadonlyFeaturesView(ctx: ReadonlyFeaturesRenderContext): 
 	const renderStatic = (feature: SearchExtraFeature): HTMLElement | undefined => {
 		switch (feature.type) {
 			case 'text': {
-				const el = h('span', { className: 'search-extra-text' });
+				const el = h('span', { className: featureClass('text') });
 				applyColor(el, feature.color);
-				if (feature.label) el.append(h('span', { className: 'search-extra-label' }, feature.label));
+				if (feature.label) el.append(h('span', { className: featureClass('label') }, feature.label));
 				el.append(h('span', feature.text));
 				return el;
 			}
 			case 'progress': {
 				const max = feature.max ?? 100;
 				const el = h('progress', {
-					className: 'search-extra-progress',
+					className: featureClass('progress'),
 					max,
 					value: Math.min(feature.value, max)
 				});
@@ -362,15 +367,15 @@ export function createReadonlyFeaturesView(ctx: ReadonlyFeaturesRenderContext): 
 				return el;
 			}
 			case 'alert':
-				return h('div', { className: 'search-extra-alert ' + feature.level }, feature.text);
+				return h('div', { className: featureClass('alert') + ' ' + feature.level }, feature.text);
 			case 'divider':
 				return h(
 					'span',
-					{ className: 'search-extra-divider' + (feature.text ? ' with-text' : '') },
-					feature.text ? [h('span', { className: 'search-extra-divider-text' }, feature.text)] : []
+					{ className: featureClass('divider') + (feature.text ? ' with-text' : '') },
+					feature.text ? [h('span', { className: featureClass('divider-text') }, feature.text)] : []
 				);
 			case 'row': {
-				const el = h('div', { className: 'search-extra-row' });
+				const el = h('div', { className: featureClass('row') });
 				if (feature.justify) el.style.justifyContent = feature.justify;
 				if (feature.gap !== undefined) el.style.gap = feature.gap + 'px';
 				for (const child of feature.children) {
@@ -392,7 +397,7 @@ export function createReadonlyFeaturesView(ctx: ReadonlyFeaturesRenderContext): 
 			if (el) body.append(applyTooltip(el, feature.tooltip));
 		}
 		if (lastErrors.length) {
-			body.append(h('div', { className: 'search-extra-warnings' }, lastErrors.join('\n')));
+			body.append(h('div', { className: featureClass('warnings') }, lastErrors.join('\n')));
 		}
 		body.style.display = features.length || lastErrors.length ? '' : 'none';
 	}
