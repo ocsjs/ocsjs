@@ -679,7 +679,7 @@ function workOrExam(
 		root: '.subjectDet',
 		elements: {
 			titles: workType === 'work' ? 'h2,h3,h4,h5,h6' : '.titleTest span:not(.xvhao)',
-			options: '.optionList .htmlP, .tkInput .el-input, .tkInput .el-textarea'
+			options: '.optionList > div, .tkInput .el-input, .tkInput .el-textarea'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
