@@ -1,0 +1,11 @@
+# 统一关键文本文件的行尾为 LF，避免 Windows core.autocrlf=true
+# 与 LESS 自动编译产物（LF）冲突导致"无实际改动却显示 modified"。
+* text=auto
+
+# VSCode less.compile 自动编译产物（style.css）与源文件均为 LF
+*.css  text eol=lf
+*.less text eol=lf
+
+# 工具生成的 lock 文件同样固定为 LF
+*.yaml text eol=lf
+*.yml  text eol=lf
