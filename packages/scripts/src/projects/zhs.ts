@@ -1296,6 +1296,14 @@ export const ZHSProject = Project.create({
 							for (let index = start_index + 1; index < cards.length; index++) {
 								const card = cards[index];
 
+								// 智能模式下跳过章内选学资源
+								if (this.cfg.switchMode === 'job') {
+									const section = card.closest('.resources-section');
+									if (section?.querySelector('.resources-detail-title')?.textContent?.includes('选学')) {
+										continue;
+									}
+								}
+
 								if (this.cfg.restudy) {
 									target_el = card;
 									break;
@@ -2306,7 +2314,7 @@ export const ZHSProject = Project.create({
 				const doJob = async () => {
 					await waitForCaptcha();
 
-					const [isTopVideoJob, isIframeJob] = [$qs('.video-js'), $qs('#previewIframe')];
+					const [isTopVideoJob, isIframeJob] = [$qs('.video-js'), $qs('iframe[src*="/online/preview"]')];
 
 					if (!isTopVideoJob && !isIframeJob) {
 						$message.warn('当前章节不支持学习，即将跳转下一节');
@@ -2328,7 +2336,10 @@ export const ZHSProject = Project.create({
 									timeout_message: '等待视频时长信息超时'
 								});
 								// 等待视频完成
-								await $.sleep((parseFloat(duration || '3') + 3) * 1000);
+								await Promise.race([
+									$.sleep((parseFloat(duration || '3') + 3) * 1000),
+									waitFor(() => $store.get('hikev2_polymas_video') === 'end')
+								]);
 								await waitFor(() => $store.get('hikev2_polymas_video') === 'end', {
 									timeout_seconds: 10,
 									timeout_message: '等待视频播放完成超时'
@@ -2472,6 +2483,7 @@ export const ZHSProject = Project.create({
 								}
 							}
 						).catch((e) => $msgwc.error(String(e)));
+						$msgwc.success('视频播放完毕！');
 						$store.set('hikev2_polymas_video', 'end');
 						$store.set('hikev2_polymas_video_duration', '');
 					})

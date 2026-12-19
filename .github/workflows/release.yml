@@ -1,9 +1,10 @@
-name: Release Tag
+name: Release
 
-# 用 push 而非 pull_request.closed 触发：
-# fork 仓库的 pull_request 事件不会下发 secrets（且 GITHUB_TOKEN 降级为只读），
-# 导致 RELEASE_PLEASE_TOKEN 为空、release-please 报 "token" 缺失（见 #421 合并后的失败运行）。
-# 合并 PR 到 5.0 必然产生 push 事件，push 在目标仓库上下文运行，secrets 与写权限完整。
+# 单个 workflow 同时管理 Release PR 与 GitHub Release（release-please 官方推荐模式）。
+# 旧的 release-pr.yml / release-tag.yml 同时监听 push 到 5.0，导致每次 push 两个
+# release-please 并发执行全量历史扫描，触发 GitHub GraphQL 查询错误（F008）。
+# 合并为一个 action 步骤后：普通提交创建/更新 Release PR，PR 合并后创建 Release+Tag，
+# 同一步骤按内部状态判断，不再并发，也不会因 skip 配置丢失锚点。
 on:
   push:
     branches:
@@ -16,20 +17,19 @@ permissions:
   pull-requests: write
 
 jobs:
-  release-tag:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-          skip-github-pull-request: true # 只创建 Release，不创建 PR
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
       - name: Trigger Build workflow
         if: ${{ steps.release.outputs.release_created }}
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN  }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: |
           gh workflow run build-and-publish.yml --ref ${{ steps.release.outputs.tag_name }} --repo ${{ github.repository }}

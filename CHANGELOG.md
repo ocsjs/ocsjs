@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.10.6](https://github.com/ocsjs/ocsjs/compare/5.10.5...5.10.6) (2026-12-18)
+
+
+### 🐛 问题修复
+
+* 修复智慧树AI教学中心视频无法播放问题 ([20b97ad](https://github.com/ocsjs/ocsjs/commit/20b97adca2bbc297db35de27c20a91b612bbb6a3))
+* 修复职教云作业无法处理单图片题目的问题 ([3f4ef83](https://github.com/ocsjs/ocsjs/commit/3f4ef83432f56ec9b28bb10d2d0c7aeadb77ae81))
+
+
+### ♻️ 代码重构
+
+* 移除题库设备授权流一键配置功能 ([008c40d](https://github.com/ocsjs/ocsjs/commit/008c40dfb1ee8ba3b7b26b7341a04bb629843efa))
+
+## [5.10.5](https://github.com/ocsjs/ocsjs/compare/5.10.4...5.10.5) (2026-12-15)
+
+
+### 🐛 问题修复
+
+* 修复窗口图标边缘吸附问题 ([139f903](https://github.com/ocsjs/ocsjs/commit/139f903dff71829afab1e271fc7bbe0b84b2d998))
+
 ## [5.10.4](https://github.com/ocsjs/ocsjs/compare/5.10.3...5.10.4) (2026-12-15)
 
 
