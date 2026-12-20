@@ -155,6 +155,7 @@ export async function defaultAnswerWrapperHandler(
 						responseType: responseType || contentType,
 						data: requestData,
 						type,
+						maxResponseBytes: 1_000_000,
 						headers: JSON.parse(JSON.stringify(headers || {}))
 					}),
 					$.sleep((AnswerWrapperHandlerConfig.timeout_seconds ?? 60) * 1000)

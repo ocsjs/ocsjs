@@ -1,5 +1,66 @@
 import { $ } from '../../utils/common';
 
+const RESPONSE_SIZE_ERROR = '响应内容超过大小限制';
+
+function assertResponseTextSize(text: string, maxBytes?: number): void {
+	if (maxBytes !== undefined && new TextEncoder().encode(text).byteLength > maxBytes) {
+		throw new Error(RESPONSE_SIZE_ERROR);
+	}
+}
+
+/** fetch 按响应头或流式累计字节执行限制，超限后取消读取，避免先完整消费再解析。 */
+async function readResponseText(response: any, maxBytes?: number): Promise<string> {
+	if (maxBytes === undefined) return response.text();
+	const contentLength = Number(response.headers?.get?.('content-length'));
+	if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+		response.body?.cancel?.();
+		response.body?.destroy?.();
+		throw new Error(RESPONSE_SIZE_ERROR);
+	}
+
+	const decoder = new TextDecoder();
+	let total = 0;
+	let text = '';
+	const append = (chunk: unknown) => {
+		const bytes = typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk;
+		if (!bytes || typeof (bytes as any).byteLength !== 'number') throw new Error('响应数据格式无效');
+		total += (bytes as any).byteLength;
+		if (total > maxBytes) throw new Error(RESPONSE_SIZE_ERROR);
+		text += decoder.decode(bytes as any, { stream: true });
+	};
+
+	const body = response.body;
+	if (body && typeof body.getReader === 'function') {
+		const reader = body.getReader();
+		try {
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				append(value);
+			}
+		} catch (error) {
+			await reader.cancel().catch(() => undefined);
+			throw error;
+		} finally {
+			reader.releaseLock?.();
+		}
+		return text + decoder.decode();
+	}
+	if (body && typeof body[Symbol.asyncIterator] === 'function') {
+		try {
+			for await (const chunk of body) append(chunk);
+		} catch (error) {
+			body.destroy?.();
+			throw error;
+		}
+		return text + decoder.decode();
+	}
+
+	const buffer = await response.arrayBuffer();
+	if (buffer.byteLength > maxBytes) throw new Error(RESPONSE_SIZE_ERROR);
+	return decoder.decode(buffer);
+}
+
 /**
  * 发起请求
  * @param url 请求地址
@@ -21,6 +82,8 @@ export function request<T extends 'json' | 'text'>(
 		anyStatus?: boolean;
 		/** 请求超时毫秒数；fetch 使用 AbortController，GM 使用原生 timeout。 */
 		timeout?: number;
+		/** 响应文本的最大 UTF-8 字节数；JSON 解析前强制执行。 */
+		maxResponseBytes?: number;
 	}
 ): Promise<T extends 'json' ? any : string> {
 	return new Promise((resolve, reject) => {
@@ -46,10 +109,17 @@ export function request<T extends 'json' | 'text'>(
 						responseType: responseType === 'json' ? 'json' : undefined,
 						timeout: opts.timeout,
 						onload: (response) => {
+							const responseText = response.responseText || '';
+							try {
+								assertResponseTextSize(responseText, opts.maxResponseBytes);
+							} catch (error) {
+								reject(error);
+								return;
+							}
 							if (opts.anyStatus) {
 								resolve({
 									status: response.status,
-									responseText: response.responseText || '',
+									responseText,
 									finalUrl: response.finalUrl || url
 								} as any);
 								return;
@@ -57,15 +127,15 @@ export function request<T extends 'json' | 'text'>(
 							if (response.status === 200) {
 								if (responseType === 'json') {
 									try {
-										resolve(JSON.parse(response.responseText));
+										resolve(JSON.parse(responseText));
 									} catch (error) {
 										reject(error);
 									}
 								} else {
-									resolve(response.responseText || '');
+									resolve(responseText);
 								}
 							} else {
-								reject(response.responseText);
+								reject(responseText);
 							}
 						},
 						onerror: (err) => {
@@ -95,16 +165,12 @@ export function request<T extends 'json' | 'text'>(
 					signal: controller?.signal
 				})
 					.then(async (response) => {
+						const text = await readResponseText(response, opts.maxResponseBytes);
 						if (opts.anyStatus) {
-							const text = await response.text();
 							resolve({ status: response.status, responseText: text, finalUrl: response.url || url } as any);
 							return;
 						}
-						if (responseType === 'json') {
-							resolve(await response.json());
-						} else {
-							resolve(await response.text());
-						}
+						resolve(responseType === 'json' ? JSON.parse(text) : text);
 					})
 					.catch((error) => {
 						reject(new Error(timedOut ? '请求超时' : error));
