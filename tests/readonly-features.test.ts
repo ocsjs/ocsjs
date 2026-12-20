@@ -252,5 +252,91 @@ assert(
 );
 searchInfos.remove();
 
+// 使用 OCS 本地协议 fixture，避免测试依赖服务端仓库的目录结构和生成器实现。
+const serverListFixture = [
+	{ type: 'divider', text: '题库信息' },
+	{ type: 'text', text: 'AI 设置：已开启' },
+	{ type: 'text', text: '模型：doubao-seed-2-0-lite' },
+	{
+		type: 'button',
+		label: '修改AI设置',
+		action: { kind: 'link', url: 'https://example.com/user/dashboard' }
+	},
+	{
+		type: 'button',
+		label: '个人中心',
+		action: { kind: 'link', url: 'https://example.com/user' }
+	}
+];
+const serverListValidated = validateReadonlyFeatures(serverListFixture, 'answerer-list');
+assert('本地题库列表协议 fixture 通过只读合约', serverListValidated.length === serverListFixture.length);
+assert(
+	'AI 设置协议只包含文本和安全链接',
+	JSON.stringify(serverListFixture).includes('已开启') &&
+		JSON.stringify(serverListFixture).includes('修改AI设置') &&
+		!JSON.stringify(serverListFixture).includes('"input"') &&
+		!JSON.stringify(serverListFixture).includes('"select"')
+);
+const recordId = '12345678-abcd-4abc-9abc-1234567890ab';
+const serverSearchFixture = [
+	{
+		type: 'row',
+		gap: 12,
+		children: [
+			{ type: 'text', label: '题库剩余积分：', text: '12,345' },
+			{
+				type: 'button',
+				label: '点击充值',
+				action: { kind: 'link', url: 'https://example.com/shop' }
+			},
+			{
+				type: 'button',
+				label: '个人中心',
+				action: { kind: 'link', url: 'https://example.com/user' }
+			},
+			{
+				type: 'button',
+				label: '错题反馈',
+				action: {
+					kind: 'link',
+					url: `https://example.com/user/question-feedback?record_id=${encodeURIComponent(recordId)}`
+				}
+			}
+		]
+	}
+];
+const serverSearchValidated = validateReadonlyFeatures(serverSearchFixture, 'search-result');
+assert('本地搜题协议 fixture 通过只读合约', serverSearchValidated.length === serverSearchFixture.length);
+assert(
+	'反馈链接携带记录 ID 且不包含 token',
+	JSON.stringify(serverSearchFixture).includes(encodeURIComponent(recordId)) &&
+		!JSON.stringify(serverSearchFixture).includes('token')
+);
+
+const originalFetch = globalThis.fetch;
+const originalGm = (globalThis as any).GM_xmlhttpRequest;
+let businessRequests = 0;
+try {
+	(globalThis as any).fetch = () => {
+		businessRequests++;
+		return Promise.reject(new Error('测试禁止业务请求'));
+	};
+	(globalThis as any).GM_xmlhttpRequest = () => {
+		businessRequests++;
+	};
+	view.update([
+		...rejected,
+		{ type: 'row', children: rejected },
+		{ type: 'button', label: '旧请求', action: { kind: 'request', url: 'https://example.com/action' } }
+	]);
+	const clickable = view.body.querySelectorAll<HTMLElement>('a,button,input,select,[role="button"]');
+	clickable.forEach((element) => element.dispatchEvent(new MouseEvent('click', { cancelable: true })));
+	assert('旧响应及 row 内恶意控件点击后业务请求为 0', businessRequests === 0);
+	assert('旧响应及 row 内恶意控件不产生交互 DOM', clickable.length === 0);
+} finally {
+	(globalThis as any).fetch = originalFetch;
+	(globalThis as any).GM_xmlhttpRequest = originalGm;
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

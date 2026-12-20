@@ -33,7 +33,14 @@ const item: AnswererWrapper = {
 	icon: 'https://api.example.com/icon.png',
 	method: 'get',
 	type: 'GM_xmlhttpRequest',
-	headers: { Authorization: 'secret', Cookie: 'session=secret', Accept: 'application/json' },
+	headers: {
+		Authorization: 'secret',
+		Cookie: 'session=secret',
+		'X-Auth': 'x-auth-secret',
+		JWT: 'jwt-secret',
+		Session: 'session-secret',
+		Accept: 'application/json'
+	},
 	data: {}
 };
 
@@ -66,6 +73,20 @@ async function main() {
 		'GUI 仅使用固定安全 Accept',
 		validRequest.headers.Accept === 'application/json' && Object.keys(validRequest.headers).length === 1
 	);
+	assert(
+		'X-Auth/JWT/Session 均不会进入 GUI 请求',
+		['X-Auth', 'JWT', 'Session'].every((key) => validRequest.headers[key] === undefined)
+	);
+
+	(globalThis as any).GM_xmlhttpRequest = (options: any) => {
+		options.onload({
+			status: 200,
+			responseText: '{"features":[]}',
+			finalUrl: 'https://api.example.com/redirected/final-gui'
+		});
+	};
+	const redirected = await fetchAnswererGui(item);
+	assert('同源重定向后返回最终 URL', redirected.url === 'https://api.example.com/redirected/final-gui');
 
 	(globalThis as any).GM_xmlhttpRequest = (options: any) => {
 		options.onload({ status: 200, responseText: '{"features":[]}', finalUrl: 'https://evil.example.com/gui.json' });
@@ -122,7 +143,13 @@ async function main() {
 		}
 	};
 	const card = createAnswererWrapperList(
-		[{ ...item, headers: { Authorization: 'secret' }, homepage: 'javascript:alert(1)' }],
+		[
+			{
+				...item,
+				headers: { Authorization: 'secret', 'X-Auth': 'x-secret', JWT: 'jwt-secret', Session: 'session-secret' },
+				homepage: 'javascript:alert(1)'
+			}
+		],
 		handlers
 	)[0];
 	document.body.append(card);
@@ -177,6 +204,13 @@ async function main() {
 	assert(
 		'题库信息弹窗敏感 headers 默认脱敏',
 		!!infoContent && !infoContent.innerHTML.includes('secret') && infoContent.innerHTML.includes('***')
+	);
+	assert(
+		'X-Auth/JWT/Session 保留键名但隐藏原值',
+		!!infoContent &&
+			['Authorization', 'X-Auth', 'JWT', 'Session'].every((key) => infoContent!.innerHTML.includes(key)) &&
+			!infoContent.innerHTML.includes('jwt-secret') &&
+			!infoContent.innerHTML.includes('session-secret')
 	);
 	($modal as any).alert = originalAlert;
 
