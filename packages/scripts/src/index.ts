@@ -23,6 +23,21 @@ export { ICourseProject } from './projects/icourse';
 export { YKTProject } from './projects/yuketang';
 export { RenderScript } from './render';
 export { logoSvg } from './utils/ui';
+/** 文档站搜索结果预览复用真实 SearchInfosElement，不维护模拟渲染副本。 */
+export { SearchInfosElement } from './elements/search.infos';
+
+/**
+ * 题库控件（SearchExtraFeature）算法统一聚合到 `Gui` 命名空间导出。
+ * 供文档站题库控件编辑器通过 CDN（https://cdn.ocsjs.com/index.js）加载后复用同一套校验/渲染逻辑，
+ * 保证编辑器预览与脚本实际渲染结果一致。
+ * UMD 全局访问方式：window.OCS.Gui.validateReadonlyFeatures / window.OCS.Gui.createReadonlyFeaturesView
+ */
+export * as Gui from './utils/extra.features';
+
+/**
+ * 导出 EasyUs 默认内置，放置版本管理混乱。
+ */
+export * as EasyUS from 'easy-us';
 
 export function definedProjects(): Project[] {
 	return [
