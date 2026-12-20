@@ -1440,6 +1440,12 @@ modal-element .modal-cancel-button:hover {
 	margin-bottom: 6px;
 }
 
+/** 纯展示 tooltip 不接管鼠标事件，避免遮挡下方卡片和链接点击。 */
+.tooltip-container,
+.tooltip-container.show {
+	pointer-events: none;
+}
+
 .aw-gui-status {
 	flex: 1;
 	color: #5a6b85;
