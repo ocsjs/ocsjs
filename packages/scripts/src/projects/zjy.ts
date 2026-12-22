@@ -357,7 +357,7 @@ export const ZJYProject = Project.create({
 					main: async () => {
 						if (isWork() || isExam()) {
 							await waitForQuestions();
-
+							BackgroundProject.scripts.render.methods.pin(this);
 							commonWork({
 								mount_script: this,
 								workerProvider: (opt) => workOrExam(isWork() ? 'work' : 'exam', opt)
