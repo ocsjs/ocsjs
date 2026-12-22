@@ -495,11 +495,16 @@ export const CXProject = Project.create({
 				if (location.href.includes('/work/view')) {
 					return $message.success({ content: '当前作业已完成，脚本将不再运行。', duration: 0 });
 				}
-
 				// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
 				await ensureCxFontDecrypted();
 
-				const isExam = /\/exam\/preview/.test(location.href);
+				// https://mooc1.xuexitong.com/exam-ans/mooc2/exam/webmonitor?courseId
+				// 人脸版本不允许执行，只是多了一个嵌套iframe，但是有包含   '/mooc2/exam/preview' ，防止双重触发下面考试。
+				if (location.pathname.endsWith('/exam/webmonitor')) {
+					return;
+				}
+
+				const isExam = [/\/exam\/preview/].some((reg) => reg.test(location.pathname));
 				commonWork({
 					mount_script: this,
 					workerProvider: (opts) => workOrExam(isExam ? 'exam' : 'work', { ...opts, preview_mode: true })
@@ -714,7 +719,10 @@ export const CXProject = Project.create({
 					return;
 				}
 				$message.info({ content: '即将跳转到整卷预览页面进行考试。' });
-				setTimeout(() => $gm.unsafeWindow.topreview(), 3000);
+				setTimeout(() => {
+					// 没有 $gm.unsafeWindow.topreview 函数说明为人脸版本考试，人脸版本考试会附带两个 iframe，顶层是一个包含考试链接url的人脸嵌套界面。
+					$gm.unsafeWindow.topreview?.();
+				}, 3000);
 			}
 		}),
 		rateHack: new Script({
