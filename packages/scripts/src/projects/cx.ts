@@ -132,7 +132,9 @@ export const CXProject = Project.create({
 		'sslibrary.com',
 		// 26年新增官方域名
 		'xuexi365.com',
-		'xatzy.cn'
+		'xatzy.cn',
+		// 26 年底新域名
+		'xuexitong.com'
 	],
 	scripts: {
 		/**
