@@ -134,6 +134,7 @@ const state = {
 	workResult: {
 		/** 答题 worker 是否正在工作中（动态答题器的"清空搜索结果"按钮在工作时隐藏，结束时显示） */
 		isWorkerWorking: false,
+		startIndex: 0,
 		/**
 		 * 题目位置同步处理器
 		 */
@@ -154,7 +155,10 @@ const state = {
 				document.querySelectorAll<HTMLElement>('.jobclassallnumber-div li[questionid]').item(index)?.click();
 			},
 			'zhs-smart': (index: number) => {
-				document.querySelectorAll<HTMLElement>('[role="treeitem"] .font-sec-style-node').item(index)?.click();
+				document
+					.querySelectorAll<HTMLElement>('[role="treeitem"] .font-sec-style-node, .grid.grid-cols-7 > button')
+					.item(index)
+					?.click();
 			},
 			'zhs-fusion': (index: number) => {
 				document.querySelectorAll<HTMLElement>('.right-box .list .item').item(index)?.click();
@@ -163,7 +167,12 @@ const state = {
 				document.querySelectorAll<HTMLElement>('.q_main_right .card_ul .card_li').item(index)?.click();
 			},
 			icve: (index: number) => {
-				document.querySelectorAll<HTMLElement>(`.sheet_nums [id*="sheetSeq"]`).item(index)?.click();
+				const target =
+					document.querySelectorAll<HTMLElement>('.sheet_nums [id*="sheetSeq"]').item(index) ??
+					Array.from(document.querySelectorAll<HTMLElement>('.list-box span')).find(
+						(el) => el.textContent?.trim() === String(index + 1)
+					);
+				target?.click();
 			},
 			zjy: (index: number) => {
 				document
@@ -1186,6 +1195,7 @@ export const CommonProject = Project.create({
 						while (data.length < index) {
 							data.push(placeholder);
 						}
+						result.questionNumber = state.workResult.startIndex + index + 1;
 						data[index] = result;
 						await $store.setTab(TAB_WORK_RESULTS_KEY, data);
 						cacheIfFinished(result);
@@ -1203,15 +1213,22 @@ export const CommonProject = Project.create({
 					 * 仅当传入数组比当前存储更长时才写入（按位置保留已有最新状态），重复调用无副作用。
 					 */
 					fillAll: async (results: SimplifyWorkResult[]): Promise<void> => {
+						results.forEach((result, index) => {
+							result.questionNumber = state.workResult.startIndex + index + 1;
+						});
 						await $store.setTab(TAB_WORK_RESULTS_KEY, results);
 					},
 					append: async (result: SimplifyWorkResult): Promise<void> => {
 						CommonProject.scripts.workResults.cfg.dynamicResults = true;
 						const data = (await $store.getTab(TAB_WORK_RESULTS_KEY)) || [];
 						// 空题目文本不参与匹配（防止多个空标题占位互相覆盖）
-						const index = result.question
-							? data.findIndex((r: SimplifyWorkResult) => r.question === result.question)
-							: -1;
+						const index =
+							result.questionNumber !== undefined
+								? data.findIndex((r: SimplifyWorkResult) => r.questionNumber === result.questionNumber)
+								: result.question
+								? data.findIndex((r: SimplifyWorkResult) => r.question === result.question)
+								: -1;
+						result.questionNumber ??= state.workResult.startIndex + (index >= 0 ? index : data.length) + 1;
 						if (index >= 0) {
 							data[index] = result;
 						} else {
@@ -1237,7 +1254,9 @@ export const CommonProject = Project.create({
 					init(opts?: {
 						questionPositionSyncHandlerType?: keyof typeof state.workResult.questionPositionSyncHandler;
 						dynamic?: boolean;
+						startIndex?: number;
 					}) {
+						state.workResult.startIndex = opts?.startIndex ?? 0;
 						CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType =
 							opts?.questionPositionSyncHandlerType;
 						CommonProject.scripts.workResults.cfg.dynamicResults = opts?.dynamic ?? false;
@@ -1249,7 +1268,7 @@ export const CommonProject = Project.create({
 					 * 创建搜索结果面板
 					 * @param mount 挂载点
 					 */
-					createWorkResultsPanel: (mount?: HTMLElement) => {
+					createWorkResultsPanel: (mount?: HTMLElement, onSelect?: (number: number) => void) => {
 						const container = mount || h('div');
 						container.style.width = '400px';
 						/** 记录滚动高度 */
@@ -1329,10 +1348,12 @@ export const CommonProject = Project.create({
 
 								/** 渲染序号 */
 								const nums = results.map((result, index) => {
-									return h('span', { className: 'search-infos-num', innerText: (index + 1).toString() }, (num) => {
+									const number = result.questionNumber ?? index + 1;
+									return h('span', { className: 'search-infos-num', innerText: number.toString() }, (num) => {
 										setNumStyle(result, num, index);
 
 										num.onclick = () => {
+											onSelect?.(number);
 											for (const n of nums) {
 												n.classList.remove('active');
 											}
@@ -1343,7 +1364,9 @@ export const CommonProject = Project.create({
 											resultContainer.replaceChildren(createResult(result));
 											// 触发页面题目元素同步器
 											if (this.cfg.questionPositionSyncHandlerType) {
-												state.workResult.questionPositionSyncHandler[this.cfg.questionPositionSyncHandlerType]?.(index);
+												state.workResult.questionPositionSyncHandler[this.cfg.questionPositionSyncHandlerType]?.(
+													number - 1
+												);
 											}
 										};
 									});

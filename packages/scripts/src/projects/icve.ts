@@ -5,10 +5,10 @@ import {
 	commonWork,
 	createCommonAnswerer,
 	dynamicWorkTips,
-	updateDynamicResult
+	dynamicResultHandlers
 } from '../utils/work';
 import { playbackRate, restudy, volume } from '../utils/configs';
-import { CommonWorkOptions, playMedia } from '../utils';
+import { WorkTask, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { CommonProject } from './common';
 
@@ -423,19 +423,14 @@ export const IcveMoocProject = Project.create({
 			async oncomplete() {
 				$message.warn({ content: '自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡主。', duration: 0 });
 
-				// 回到第一题
-				const resetToBegin = () => {
-					document.querySelectorAll<HTMLElement>(`.sheet_nums [id*="sheetSeq"]`).item(0)?.click();
-				};
-
 				commonWork({
 					mount_script: this,
+					questions: '.sheet_nums [id*="sheetSeq"]',
 					workerProvider: work,
-					beforeRunning: async () => {
-						resetToBegin();
+					beforeRunning: async ({ questions }) => {
+						questions[0]?.click();
 						await $.sleep(1000);
-					},
-					onRestart: () => resetToBegin()
+					}
 				});
 			}
 		}),
@@ -720,21 +715,22 @@ export const IcveMoocProject = Project.create({
 			oncomplete() {
 				$message.warn({ content: '自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡主。', duration: 0 });
 
-				// 答题卡按题型分组，排在最前面的题号可能不是 1。
-				const resetToBegin = () => {
-					const numbers = Array.from(document.querySelectorAll<HTMLElement>('.list-box span'));
-					const first = numbers.find((el) => el.textContent?.trim() === '1');
-					(first ?? numbers[0])?.click();
-				};
-
 				commonWork({
 					mount_script: this,
-					workerProvider: aiWork,
-					beforeRunning: async () => {
-						resetToBegin();
-						await $.sleep(1000);
+					questions: () => {
+						const cards = Array.from(document.querySelectorAll<HTMLElement>('.list-box span'));
+						const ordered: HTMLElement[] = [];
+						for (const card of cards) {
+							const number = Number(card.textContent);
+							if (Number.isSafeInteger(number) && number > 0 && number <= cards.length) ordered[number - 1] = card;
+						}
+						return ordered.length ? ordered : cards;
 					},
-					onRestart: () => resetToBegin()
+					workerProvider: aiWork,
+					beforeRunning: async ({ questions }) => {
+						questions[0]?.click();
+						await $.sleep(1000);
+					}
 				});
 			}
 		})
@@ -770,10 +766,10 @@ async function watchMedia() {
 	});
 }
 
-function work({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
+function work({ answererWrappers, period, thread, answerSeparators, startIndex }: WorkTask) {
 	$message.info('开始作业');
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
+	CommonProject.scripts.workResults.methods.init({ dynamic: true, startIndex });
 
 	console.log({ answererWrappers, period, thread });
 
@@ -909,25 +905,18 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
-		onQuestionDetected(currentResult) {
-			updateDynamicResult(currentResult, titleTransform);
-		},
-		onResultsUpdate(currentResult) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(currentResult, titleTransform);
-		}
+		...dynamicResultHandlers(startIndex, titleTransform)
 	});
 
 	const getNextBtn = () => document.querySelector('.paging_next') as HTMLElement;
-	let next = getNextBtn();
 
 	(async () => {
-		while (next && worker.isClose === false) {
+		while (!worker.isClose) {
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
 			await $.sleep(1000);
-			next = getNextBtn();
-			if (next.style.display === 'none') {
+			if (worker.isClose) return;
+			const next = getNextBtn();
+			if (!next || next.style.display === 'none') {
 				break;
 			} else {
 				next?.click();
@@ -935,6 +924,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 			}
 		}
 
+		if (worker.isClose) return;
 		$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 		worker.emit('done');
 		// 搜索完成后才会同步答案与题目的显示，防止题目错乱
@@ -945,10 +935,10 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 	return worker;
 }
 
-function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
+function aiWork({ answererWrappers, period, thread, answerSeparators, startIndex }: WorkTask) {
 	$message.info('开始作业');
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
+	CommonProject.scripts.workResults.methods.init({ dynamic: true, startIndex });
 
 	console.log({ answererWrappers, period, thread });
 
@@ -1049,25 +1039,18 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
-		onQuestionDetected(currentResult) {
-			updateDynamicResult(currentResult, titleText);
-		},
-		onResultsUpdate(currentResult) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(currentResult, titleText);
-		}
+		...dynamicResultHandlers(startIndex, titleText)
 	});
 
 	const getNextBtn = () => document.querySelector('div.center_btn > button:nth-child(2)') as HTMLElement;
-	let next = getNextBtn();
 
 	(async () => {
-		while (next && worker.isClose === false) {
+		while (!worker.isClose) {
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
 			await $.sleep(1000);
-			next = getNextBtn();
-			if (next.getAttribute('disabled')) {
+			if (worker.isClose) return;
+			const next = getNextBtn();
+			if (!next || next.matches(':disabled, [disabled]')) {
 				break;
 			} else {
 				next?.click();
@@ -1075,6 +1058,7 @@ function aiWork({ answererWrappers, period, thread, answerSeparators }: CommonWo
 			}
 		}
 
+		if (worker.isClose) return;
 		$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 		worker.emit('done');
 		// 搜索完成后才会同步答案与题目的显示，防止题目错乱

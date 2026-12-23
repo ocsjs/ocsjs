@@ -27,7 +27,7 @@ import {
 	updateDynamicResult
 } from '../utils/work';
 import { $console, BackgroundProject } from './background';
-import { CommonWorkOptions, playMedia } from '../utils';
+import { WorkTask, CommonWorkOptions, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { waitForElement, waitForMedia } from '../utils/study';
 
@@ -463,6 +463,7 @@ export const CXProject = Project.create({
 				const isExam = /\/exam\/preview/.test(location.href);
 				commonWork({
 					mount_script: this,
+					questions: '.questionLi',
 					workerProvider: (opts) => workOrExam(isExam ? 'exam' : 'work', { ...opts, preview_mode: true })
 				});
 			}
@@ -483,6 +484,7 @@ export const CXProject = Project.create({
 					CORSUtils.pinWorkPanel();
 					commonWork({
 						iframe_control: true,
+						questions: '.question-item',
 						workerProvider: (opts) => mobilelearn(opts)
 					});
 					return;
@@ -810,8 +812,10 @@ function workOrExam(
 		thread,
 		redundanceWordsText,
 		answerSeparators,
+		questions,
+		startIndex,
 		preview_mode
-	}: CommonWorkOptions & {
+	}: WorkTask & {
 		// 整卷预览模式
 		preview_mode: boolean;
 	}
@@ -820,6 +824,7 @@ function workOrExam(
 
 	if (preview_mode) {
 		CommonProject.scripts.workResults.methods.init({
+			startIndex,
 			questionPositionSyncHandlerType: 'cx'
 		});
 	}
@@ -869,7 +874,7 @@ function workOrExam(
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: '.questionLi',
+		root: preview_mode ? questions : '.questionLi',
 		elements: {
 			title: (root) =>
 				$$el(
@@ -1029,6 +1034,7 @@ function workOrExam(
 		worker
 			.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
 			.then(() => {
+				if (worker.isClose) return;
 				$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 				worker.emit('done');
 			})
@@ -1063,10 +1069,10 @@ function workOrExam(
 /**
  * 26年新版随堂练习界面，单独界面-从侧边栏任务中进入
  */
-function mobilelearn(opts: CommonWorkOptions) {
+function mobilelearn(opts: WorkTask) {
 	$message.info(`开始作业随堂练习`);
 
-	CommonProject.scripts.workResults.methods.init();
+	CommonProject.scripts.workResults.methods.init({ startIndex: opts.startIndex });
 
 	function titleText(el: HTMLElement): string {
 		const clone = el.cloneNode(true) as HTMLElement;
@@ -1087,7 +1093,7 @@ function mobilelearn(opts: CommonWorkOptions) {
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: '.question-item',
+		root: opts.questions,
 		elements: {
 			title: '.question-name .html-content-box',
 			options: '.option-result'
@@ -1157,6 +1163,7 @@ function mobilelearn(opts: CommonWorkOptions) {
 	worker
 		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
 		.then(() => {
+			if (worker.isClose) return;
 			$message.info({ content: '随堂练习完成，请自行检查后保存或提交。', duration: 0 });
 			worker.emit('done');
 		})

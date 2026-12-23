@@ -1,6 +1,6 @@
 import { $, OCSWorker, RemotePage } from '@ocsjs/core';
 import { $message, Project, Script, $ui, $store } from 'easy-us';
-import { CommonWorkOptions, playMedia } from '../utils';
+import { WorkTask, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { CommonProject } from './common';
 import {
@@ -172,8 +172,9 @@ export const ICourseProject = Project.create({
 										ICourseProject.scripts.work.methods.start('chapter-test', canRun, (worker) => {
 											console.log('worker', worker);
 											worker.once('done', resolve);
-											worker.once('close', resolve);
-											worker.once('stop', resolve);
+											worker.once('close', () => {
+												if (!canRun()) resolve();
+											});
 										});
 									});
 									await $.sleep(1000);
@@ -218,7 +219,9 @@ export const ICourseProject = Project.create({
 												console.log('worker', worker);
 
 												worker.once('done', resolve);
-												worker.once('close', resolve);
+												worker.once('close', () => {
+													if (!canRun()) resolve();
+												});
 											});
 										});
 
@@ -472,16 +475,17 @@ export const ICourseProject = Project.create({
 										await new Promise<void>((resolve) => {
 											commonWork({
 												mount_script: this,
+												questions: '[data-testid="lesson-quiz-unit"] article',
 												workerProvider: (opts) => {
 													const worker = chapter_v2(remotePage, opts);
 
 													worker.once('done', () => {
 														clearInterval(interval);
-														resolve();
+														if (!opts.startIndex) resolve();
 													});
 													worker.once('close', () => {
 														clearInterval(interval);
-														resolve();
+														if (!canRun()) resolve();
 													});
 													const interval = setInterval(() => {
 														if (canRun() === false) {
@@ -546,14 +550,14 @@ export const ICourseProject = Project.create({
 
 							await remotePage?.click(getCurrentLesson());
 							// 判断章节
-							let nextLesson =
+							const nextLesson =
 								getCurrentLesson().nextElementSibling?.querySelector('button.text-primary-700')?.nextElementSibling;
 
 							if (nextLesson) {
 								return [() => nextLesson];
 							}
 							await remotePage?.click(getCurrentChapter());
-							let nextChapter =
+							const nextChapter =
 								getCurrentChapter().nextElementSibling?.querySelector('button.text-primary-700')?.nextElementSibling;
 
 							if (nextChapter) {
@@ -584,7 +588,6 @@ export const ICourseProject = Project.create({
 				// 课件首页
 				if (document.querySelector('[class="course-content-card"]')) {
 					$message.info({ content: '请手动进入视频、作业页面，脚本会自动运行。', duration: 10 });
-					return;
 				} else {
 					this.methods.main();
 				}
@@ -637,8 +640,11 @@ export const ICourseProject = Project.create({
 					$msg_and_log('info', '开始答题');
 					commonWork({
 						mount_script: this,
+						questions: type === 'exam' ? '[class*=questionBody]' : '.u-questionItem',
 						workerProvider: (opts) => {
 							const worker = workAndExam(remotePage, type, opts);
+							if (!opts.startIndex) onWorkerCreated?.(worker);
+							worker.once('done', () => clearInterval(interval));
 							worker.once('close', () => {
 								clearInterval(interval);
 							});
@@ -651,7 +657,6 @@ export const ICourseProject = Project.create({
 							}, 1000);
 							return worker;
 						},
-						onWorkerCreated: onWorkerCreated,
 						start_delay_seconds: 3
 					});
 				};
@@ -713,9 +718,18 @@ function waitForQuestion() {
 function workAndExam(
 	rp: RemotePage,
 	type: 'chapter-test' | 'work' | 'exam',
-	{ answererWrappers, redundanceWordsText, upload, stopSecondWhenFinish, answerSeparators }: CommonWorkOptions
+	{
+		answererWrappers,
+		redundanceWordsText,
+		upload,
+		stopSecondWhenFinish,
+		answerSeparators,
+		questions,
+		startIndex
+	}: WorkTask
 ) {
 	CommonProject.scripts.workResults.methods.init({
+		startIndex,
 		questionPositionSyncHandlerType: 'icourse'
 	});
 
@@ -747,7 +761,7 @@ function workAndExam(
 
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: type === 'exam' ? '[class*=questionBody]' : '.u-questionItem',
+		root: questions,
 		elements: {
 			title: type === 'exam' ? '[class*=questionInfo]' : '.j-title .j-richTxt',
 			options: type === 'exam' ? '[class*=index-module__optionBody]' : '.choices li,.inputArea'
@@ -829,7 +843,10 @@ function workAndExam(
 	worker
 		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
 		.then(async (results) => {
-			if (worker.isClose) {
+			if (worker.isClose) return;
+			if (startIndex > 0) {
+				$message.info('已从指定题号答到末尾，请检查整卷后手动提交。');
+				worker.emit('done');
 				return;
 			}
 			if (type === 'chapter-test') {
@@ -882,8 +899,17 @@ function workAndExam(
 
 function chapter_v2(
 	rp: RemotePage,
-	{ answererWrappers, redundanceWordsText, upload, stopSecondWhenFinish, answerSeparators }: CommonWorkOptions
+	{
+		answererWrappers,
+		redundanceWordsText,
+		upload,
+		stopSecondWhenFinish,
+		answerSeparators,
+		questions,
+		startIndex
+	}: WorkTask
 ) {
+	CommonProject.scripts.workResults.methods.init({ startIndex });
 	const titleTransform = (titles: (HTMLElement | undefined)[]): { text: string; images: string[] } => {
 		const images: string[] = [];
 		const text = removeRedundantWords(
@@ -911,7 +937,7 @@ function chapter_v2(
 
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: '[data-testid="lesson-quiz-unit"] article',
+		root: questions,
 		elements: {
 			title: '.lesson-quiz-question-rich-text',
 			options: 'label.cursor-pointer'
@@ -966,7 +992,10 @@ function chapter_v2(
 	worker
 		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
 		.then(async (results) => {
-			if (worker.isClose) {
+			if (worker.isClose) return;
+			if (startIndex > 0) {
+				$message.info('已从指定题号答到末尾，请检查整卷后手动提交。');
+				worker.emit('done');
 				return;
 			}
 			$msg_and_log('info', `答题完成，将等待 ${stopSecondWhenFinish} 秒后进行保存或提交。`);
@@ -995,7 +1024,7 @@ function chapter_v2(
 						BackgroundProject.scripts.render.methods.setPosition(100, 200);
 
 						const sumbit = Array.from(document.querySelectorAll('button.bg-primary-600')).find(
-							(e) => (e.textContent || '') == '提交'
+							(e) => (e.textContent || '') === '提交'
 						);
 						if (sumbit) {
 							await rp.click(sumbit);

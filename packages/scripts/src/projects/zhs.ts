@@ -24,9 +24,9 @@ import {
 	extractTextWithImages,
 	removeRedundantWords,
 	simplifyWorkResult,
-	updateDynamicResult
+	dynamicResultHandlers
 } from '../utils/work';
-import { CommonWorkOptions, playMedia } from '../utils';
+import { WorkTask, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { $console, BackgroundProject } from './background';
 import { waitForMedia, waitForElement } from '../utils/study';
@@ -1136,6 +1136,7 @@ export const ZHSProject = Project.create({
 								$message.info({ content: `开始${isExam ? '考试' : '作业'}` });
 								commonWork({
 									mount_script: ZHSProject.scripts['work-center'],
+									questions: '.examPaper_subject',
 									workerProvider: (opts) => gxkWorkAndExam(workInfo, opts),
 									start_delay_seconds: this.cfg.workDelay ?? 3
 								});
@@ -1452,6 +1453,7 @@ export const ZHSProject = Project.create({
 
 						commonWork({
 							mount_script: ZHSProject.scripts['work-center'],
+							questions: remote_not_required ? '.exam-item' : '[role="treeitem"] .font-sec-style-node',
 							workerProvider: (opts) => {
 								if (remote_not_required) {
 									return fusioncourseWork(remotePage, opts);
@@ -1494,6 +1496,7 @@ export const ZHSProject = Project.create({
 
 						commonWork({
 							mount_script: ZHSProject.scripts['work-center'],
+							questions: '.grid.grid-cols-7 > button',
 							workerProvider: (opts) => {
 								return smartExam(undefined, opts);
 							}
@@ -1618,6 +1621,7 @@ export const ZHSProject = Project.create({
 				migrateZhsWorkConfigs();
 				commonWork({
 					mount_script: ZHSProject.scripts['work-center'],
+					questions: '.jobclassallnumber-div li[questionid]',
 					workerProvider: xnkWork
 				});
 			}
@@ -2314,6 +2318,7 @@ export const ZHSProject = Project.create({
 
 				commonWork({
 					mount_script: ZHSProject.scripts['work-center'],
+					questions: '.card_ul .card_li',
 					workerProvider: (opts) => {
 						return hikeWork(undefined, opts);
 					},
@@ -2346,6 +2351,7 @@ export const ZHSProject = Project.create({
 
 				commonWork({
 					mount_script: ZHSProject.scripts['work-center'],
+					questions: '.question-item',
 					workerProvider: (opts) => {
 						return hikeHomework(undefined, opts);
 					},
@@ -2565,9 +2571,19 @@ function getPopupCaptcha() {
  */
 function gxkWorkAndExam(
 	workInfo: any,
-	{ answererWrappers, period, thread, stopSecondWhenFinish, redundanceWordsText, answerSeparators }: CommonWorkOptions
+	{
+		answererWrappers,
+		period,
+		thread,
+		stopSecondWhenFinish,
+		redundanceWordsText,
+		answerSeparators,
+		startIndex,
+		questions
+	}: WorkTask
 ) {
 	CommonProject.scripts.workResults.methods.init({
+		startIndex,
 		questionPositionSyncHandlerType: 'zhs-gxk'
 	});
 
@@ -2582,7 +2598,7 @@ function gxkWorkAndExam(
 	const titleTransform = (_: any, index: number): { text: string; images: string[] } => {
 		const div = h('div');
 
-		div.innerHTML = allExamParts[index]?.name || '题目读取失败';
+		div.innerHTML = allExamParts[startIndex + index]?.name || '题目读取失败';
 		const extracted = extractTextWithImages(div);
 		return {
 			text: removeRedundantWords(extracted.text || '', redundanceWordsText.split('\n')),
@@ -2602,10 +2618,10 @@ function gxkWorkAndExam(
 				return !!img.closest('.node_detail');
 			}
 		});
-	let request_index = 0;
+	const questionIndexes = new Map(questions.map((root, index) => [root, index]));
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: '.examPaper_subject',
+		root: questions,
 		elements: {
 			/**
 			 * .subject_describe > div: 选择题题目
@@ -2619,7 +2635,7 @@ function gxkWorkAndExam(
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: () => titleTransform(undefined, request_index++),
+			titleTransform: (_, ctx) => titleTransform(undefined, questionIndexes.get(ctx.root)!),
 			optionsTransform: (elements, ctx) => {
 				if (ctx.type === 'completion') return '';
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => optionExtract(o));
@@ -2713,9 +2729,20 @@ function gxkWorkAndExam(
 				});
 				await waitForCaptcha();
 				await $.sleep(2000);
+				if (worker.isClose) {
+					modal?.remove();
+					return;
+				}
 				// 跳转到该题目，防止用户在保存时切换题目
-				document.querySelectorAll<HTMLElement>('.answerCard_list ul li').item(index)?.click();
+				document
+					.querySelectorAll<HTMLElement>('.answerCard_list ul li')
+					.item(startIndex + index)
+					?.click();
 				await $.sleep(200);
+				if (worker.isClose) {
+					modal?.remove();
+					return;
+				}
 				// 下一页
 				const next = $el('div.examPaper_box > div.switch-btn-box > button:nth-child(2)');
 				if (next) {
@@ -2738,11 +2765,11 @@ function gxkWorkAndExam(
 /**
  * 校内学分课的作业
  */
-function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
+function xnkWork({ answererWrappers, period, thread, answerSeparators, startIndex, questions }: WorkTask) {
 	$message.info({ content: '开始作业' });
 
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
+	CommonProject.scripts.workResults.methods.init({ dynamic: true, startIndex });
 
 	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
 		return titles
@@ -2789,28 +2816,27 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
 		 * 因为校内课的考试和作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
-		onQuestionDetected(current) {
-			updateDynamicResult(current, titleTransform);
-		},
-		onResultsUpdate(current, _, res) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(current, titleTransform);
-		}
+		...dynamicResultHandlers(startIndex, titleTransform)
 	});
 
 	const getBtn = () => document.querySelector('span.Topicswitchingbtn:nth-child(2)') as HTMLElement;
-	let next = getBtn();
 
 	(async () => {
-		while (next && worker.isClose === false) {
+		if (questions[0]) {
+			questions[0].click();
+			await $.sleep(1000);
+		}
+		while (!worker.isClose) {
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
 			await $.sleep(1000);
-			next = getBtn();
-			next?.click();
+			const next = getBtn();
+			if (worker.isClose) return;
+			if (!next || next.matches('.disabled, [disabled], [aria-disabled=true]')) break;
+			next.click();
 			await $.sleep(1000);
 		}
 
+		if (worker.isClose) return;
 		$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 		worker.emit('done');
 		// 答题完成后，题库选项点击才会同步题目，否则会导致题目错乱
@@ -2826,12 +2852,12 @@ function xnkWork({ answererWrappers, period, thread, answerSeparators }: CommonW
  */
 function smartWork(
 	remotePage: RemotePage | undefined,
-	{ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions
+	{ answererWrappers, period, thread, answerSeparators, startIndex, questions }: WorkTask
 ) {
 	$message.info({ content: '开始作业' });
 
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
+	CommonProject.scripts.workResults.methods.init({ dynamic: true, startIndex });
 
 	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
 		const results = titles
@@ -2917,22 +2943,14 @@ function smartWork(
 		 * 作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
-		onQuestionDetected(current) {
-			updateDynamicResult(current, titleTransform);
-		},
-		onResultsUpdate(current, _, res) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(current, titleTransform);
-		}
+		...dynamicResultHandlers(startIndex, titleTransform)
 	});
 
 	const getNextBtn = () => document.querySelector<HTMLElement>('.next-topic.next-t');
 	let next = null as HTMLElement | null;
 
 	(async () => {
-		// 从第一题开始
-		const first = document.querySelector<HTMLElement>('[role="treeitem"] .font-sec-style-node');
+		const first = questions[0];
 		if (first) {
 			if (remotePage) await remotePage.click(first);
 			else first.click();
@@ -2941,12 +2959,14 @@ function smartWork(
 		let count = 0;
 		while (worker.isClose === false) {
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
+			if (worker.isClose) return;
 			next = getNextBtn();
 			if (!next) {
 				break;
 			}
 
 			await $.sleep(1000);
+			if (worker.isClose) return;
 			if (remotePage) await remotePage.click(next);
 			else next.click();
 			// 等待题目加载
@@ -2954,6 +2974,7 @@ function smartWork(
 			count++;
 		}
 
+		if (worker.isClose) return;
 		$message.info({
 			content: '作业/考试完成，请自行检查后保存或提交。',
 			duration:
@@ -2970,12 +2991,12 @@ function smartWork(
 
 function smartExam(
 	remotePage: RemotePage | undefined,
-	{ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions
+	{ answererWrappers, period, thread, answerSeparators, startIndex, questions }: WorkTask
 ) {
 	$message.info({ content: '开始作业' });
 
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
+	CommonProject.scripts.workResults.methods.init({ dynamic: true, startIndex });
 
 	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
 		const results = titles
@@ -3062,14 +3083,7 @@ function smartExam(
 		 * 作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
-		onQuestionDetected(current) {
-			updateDynamicResult(current, titleTransform);
-		},
-		onResultsUpdate(current, _, res) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(current, titleTransform);
-		}
+		...dynamicResultHandlers(startIndex, titleTransform)
 	});
 
 	const getNextBtn = () =>
@@ -3079,8 +3093,7 @@ function smartExam(
 	let next = null as HTMLElement | null;
 
 	(async () => {
-		// 从第一题开始
-		const first = document.querySelector<HTMLElement>('.grid.grid-cols-7 > button');
+		const first = questions[0];
 		if (first) {
 			if (remotePage) await remotePage.click(first);
 			else first.click();
@@ -3089,12 +3102,14 @@ function smartExam(
 		let count = 0;
 		while (worker.isClose === false) {
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
+			if (worker.isClose) return;
 			next = getNextBtn();
 			if (!next) {
 				break;
 			}
 
 			await $.sleep(1000);
+			if (worker.isClose) return;
 			if (remotePage) await remotePage.click(next);
 			else next.click();
 			// 等待题目加载
@@ -3102,6 +3117,7 @@ function smartExam(
 			count++;
 		}
 
+		if (worker.isClose) return;
 		$message.info({
 			content: '作业/考试完成，请自行检查后保存或提交。',
 			duration:
@@ -3118,11 +3134,12 @@ function smartExam(
 
 function fusioncourseWork(
 	remotePage: RemotePage | undefined,
-	{ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions
+	{ answererWrappers, period, thread, answerSeparators, startIndex, questions }: WorkTask
 ) {
 	$message.info({ content: '开始作业' });
 
 	CommonProject.scripts.workResults.methods.init({
+		startIndex,
 		questionPositionSyncHandlerType: 'zhs-fusion'
 	});
 
@@ -3134,7 +3151,7 @@ function fusioncourseWork(
 	};
 
 	const worker = new OCSWorker({
-		root: '.exam-item',
+		root: questions,
 		// 元素观察器：页面 hash 跳转/任务点切换导致作业 iframe 重建、
 		// 题目容器脱离文档时，自动关闭答题并警告（3 秒阈值覆盖正常切题重渲染）
 		rootObserver: {
@@ -3232,12 +3249,13 @@ function fusioncourseWork(
 
 function hikeWork(
 	remotePage: RemotePage | undefined,
-	{ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions
+	{ answererWrappers, period, thread, answerSeparators, startIndex, questions }: WorkTask
 ) {
 	$message.info({ content: '开始作业' });
 
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
 	CommonProject.scripts.workResults.methods.init({
+		startIndex,
 		questionPositionSyncHandlerType: 'zhs-hike',
 		dynamic: true
 	});
@@ -3302,42 +3320,35 @@ function hikeWork(
 		 * 作业都是一题一题做的，不像其他自动答题一样可以获取全部试卷内容。
 		 * 所以只能根据自定义的状态进行搜索结果的显示。
 		 */
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
-		onQuestionDetected(current) {
-			updateDynamicResult(current, titleTransform);
-		},
-		onResultsUpdate(current, _, res) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(current, titleTransform);
-		}
+		...dynamicResultHandlers(startIndex, titleTransform)
 	});
 
 	const getNextBtn = () => document.querySelector<HTMLElement>('.check_btn:not(.is-disabled)');
-	let next = getNextBtn();
 	let count = 0;
 
 	(async () => {
-		// 从第一题开始
-		const first = document.querySelector<HTMLElement>('.card_ul .card_li');
+		const first = questions[0];
 		if (first) {
 			if (remotePage) await remotePage.click(first);
 			else first.click();
 			await $.sleep(3000);
 		}
 
-		while (next && worker.isClose === false) {
+		while (!worker.isClose) {
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
-			next = getNextBtn();
-			if (next) {
-				await $.sleep(1000);
-				if (remotePage) await remotePage.click(next);
-				else next.click();
-				// 等待题目加载
-				await $.sleep(1000);
-				count++;
-			}
+			if (worker.isClose) return;
+			const next = getNextBtn();
+			if (!next) break;
+			await $.sleep(1000);
+			if (worker.isClose) return;
+			if (remotePage) await remotePage.click(next);
+			else next.click();
+			// 等待题目加载
+			await $.sleep(1000);
+			count++;
 		}
 
+		if (worker.isClose) return;
 		$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: count > 10 ? 0 : 30 });
 		worker.emit('done');
 		// 答题完成后，题库选项点击才会同步题目，否则会导致题目错乱
@@ -3350,13 +3361,11 @@ function hikeWork(
 
 function hikeHomework(
 	remotePage: RemotePage | undefined,
-	{ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions
+	{ answererWrappers, period, thread, answerSeparators, startIndex, questions }: WorkTask
 ) {
 	$message.info({ content: '开始作业' });
 
-	// CommonProject.scripts.workResults.methods.init({
-	// 	questionPositionSyncHandlerType: 'zhs-hike'
-	// });
+	CommonProject.scripts.workResults.methods.init({ startIndex });
 
 	const titleTransform = (titles: (HTMLElement | undefined)[]) => {
 		return titles
@@ -3366,7 +3375,7 @@ function hikeHomework(
 	};
 
 	const worker = new OCSWorker({
-		root: '.question-item',
+		root: questions,
 		elements: {
 			type: '.title-box,.combination-title',
 			title: '.qeustion-content , .combination-content ',
@@ -3424,6 +3433,7 @@ function hikeHomework(
 	});
 
 	worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug }).then(() => {
+		if (worker.isClose) return;
 		$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 		worker.emit('done');
 		// 答题完成后，题库选项点击才会同步题目，否则会导致题目错乱
