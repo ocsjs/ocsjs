@@ -37,6 +37,19 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 	constructor(opts: WorkOptions<E>) {
 		super();
 		this.opts = opts;
+		this.on('stop', () => {
+			this.isStop = true;
+		});
+
+		this.on('continuate', () => {
+			this.isStop = false;
+		});
+		this.once('close', () => {
+			this.isClose = true;
+			this.isRunning = false;
+			this.isStop = false;
+			this.stopRootObserver();
+		});
 	}
 
 	/**
@@ -98,24 +111,12 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 
 	/** 启动答题器  */
 	async doWork(options?: { enable_debug?: boolean }) {
+		if (this.isClose) return [];
 		this.emit('start');
 		this.isRunning = true;
 
-		this.once('close', () => {
-			this.isClose = true;
-			this.stopRootObserver();
-		});
-
 		// 启动元素观察器：root 消失时自动关闭（幂等，重复 doWork 不会重复创建）
 		this.startRootObserver();
-
-		this.on('stop', () => {
-			this.isStop = true;
-		});
-
-		this.on('continuate', () => {
-			this.isStop = false;
-		});
 
 		/** 寻找题目父节点 */
 		const questionRoots: HTMLElement[] | null =
@@ -138,6 +139,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 
 		/** 搜索元素 */
 		for (const questionRoot of questionRoots) {
+			if (this.isClose) return results;
 			// 初始化上下文
 			const ctx: WorkContext<E> = {
 				searchInfos: [],
@@ -182,6 +184,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 		 * 元素准备完毕、即将开始答题：先整体回调一次（此时全部为 未搜题/未答题 的初始状态），
 		 * 供结果面板一次性渲染全部题目序号，随后再由搜题/答题线程逐题推进状态。
 		 */
+		if (this.isClose) return results;
 		if (results.length > 0) {
 			await this.opts.onResultsInit?.(results[0], 0, results);
 		}
@@ -205,6 +208,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 				}
 
 				/** 标记正在搜题并回调（供结果面板为该序号显示转圈等待动画） */
+				if (this.isClose) return;
 				result.searching = true;
 				await this.opts.onResultsUpdate?.(result, index, results);
 
@@ -224,6 +228,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 					console.log('ctx', result.ctx);
 				}
 
+				if (this.isClose) return;
 				ctx.searchInfos = (await this.opts.answerer(ctx.elements, ctx)) || [];
 
 				// 答案为 undefined 的情况， 需要赋值给一个空字符串，因为可能传回的题目中带有其他提示信息，或者题目里包含答案。
@@ -238,6 +243,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 				error = String(err);
 			}
 
+			if (this.isClose) return;
 			result.ctx = ctx;
 			result.searching = false;
 			result.requested = true;
@@ -253,7 +259,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 		const waitForRequested = async (result: WorkResult<E>) => {
 			return new Promise<void>((resolve, reject) => {
 				const interval = setInterval(() => {
-					if (result?.requested === true) {
+					if (this.isClose || result?.requested === true) {
 						clearInterval(interval);
 						clearTimeout(timeout);
 						resolve();
@@ -292,6 +298,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 				}
 
 				try {
+					if (this.isClose) return;
 					if (result.ctx && result.ctx.searchInfos.length !== 0) {
 						/** 开始处理 */
 						if (typeof this.opts.work === 'object') {
@@ -343,6 +350,7 @@ export class OCSWorker<E extends RawElements = RawElements> extends CommonEventE
 				}
 
 				/** 回调 */
+				if (this.isClose) return;
 				await this.opts.onResultsUpdate?.(result, index, results);
 			}
 		};

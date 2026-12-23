@@ -24,6 +24,11 @@ function buildControlBar(): HTMLElement {
 	pauseBtn = $ui.button('⏸暂停', { style: { padding: '0px 8px', fontSize: '12px', lineHeight: '20px' } });
 	reloadBtn = $ui.button('🔃重新答题', { style: { padding: '0px 8px', fontSize: '12px', lineHeight: '20px' } });
 
+	const startAt = $ui.button('从指定题开始');
+	startAt.onclick = () => {
+		const number = window.prompt('请输入起始题号', '1');
+		if (number !== null) cors.emit(IFRAME_CONTROL_EVENT, ['startAt', Number(number)]);
+	};
 	pauseBtn.onclick = () => {
 		// 按钮状态由子帧执行指令后回同步（render），此处仅发送指令
 		cors.emit(IFRAME_CONTROL_EVENT, [pauseBtn?.dataset.paused === 'true' ? 'continuate' : 'stop']);
@@ -77,7 +82,8 @@ function buildControlBar(): HTMLElement {
 			}),
 			icon,
 			pauseBtn,
-			reloadBtn
+			reloadBtn,
+			startAt
 		]
 	);
 }
@@ -142,6 +148,7 @@ export interface IframeControlSession {
 export function createIframeControlSession(options: {
 	/** commonWork 的 iframe_control 参数 */
 	enabled?: boolean;
+	startAt: (number: number) => void;
 	/** 获取当前 worker（指令到达时执行 暂停/继续） */
 	workerProvider: () => CommonEventEmitter<WorkerEvents> | undefined;
 	/** 暂停状态（外部托管，与 commonWork 共享） */
@@ -156,6 +163,10 @@ export function createIframeControlSession(options: {
 
 	// 注册顶层操控条按钮的指令监听（cors 单消费者语义，仅当前答题帧注册）
 	cors.on(IFRAME_CONTROL_EVENT, (args: any[]) => {
+		if (args[0] === 'startAt') {
+			options.startAt(args[1]);
+			return;
+		}
 		const action = args[0] as IframeControlAction;
 		if (action === 'reload') {
 			// 重新答题：刷新子帧页面重新触发脚本（预检倒计时结束后自动开始答题）

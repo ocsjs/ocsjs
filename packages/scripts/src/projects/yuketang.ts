@@ -6,7 +6,7 @@ import {
 	defaultWorkTypeResolver,
 	WorkResult
 } from '@ocsjs/core';
-import { $msg, playMedia, CommonWorkOptions } from '../utils';
+import { $msg, playMedia, WorkTask } from '../utils';
 import { createSteps } from '../utils/ui';
 import { restudy, volume } from '../utils/configs';
 import { waitForElement } from '../utils/study';
@@ -20,7 +20,7 @@ import {
 	dynamicWorkTips,
 	extractTextWithImages,
 	removeRedundantWords,
-	updateDynamicResult
+	dynamicResultHandlers
 } from '../utils/work';
 
 import debounce from 'lodash/debounce';
@@ -291,6 +291,12 @@ export const YKTProject = Project.create({
 										await new Promise<void>((resolve) => {
 											commonWork({
 												mount_script: this,
+												questions: () =>
+													Array.from(
+														exerciseIframe.contentDocument!.querySelectorAll<HTMLElement>(
+															'.problems-aside .subject-item.J_order'
+														)
+													),
 												workerProvider: (opts) => {
 													return createYktEmbeddedWorkLoop(opts, exerciseIframe.contentDocument!, () => resolve());
 												}
@@ -780,13 +786,14 @@ function extractYktTitleText(el: HTMLElement): string {
 	return extractTextWithImages(clone).text;
 }
 
-function createYktAnswerWorker({
-	answererWrappers,
-	period,
-	thread,
-	redundanceWordsText,
-	answerSeparators
-}: CommonWorkOptions) {
+function createYktAnswerWorker(
+	{ answererWrappers, period, thread, redundanceWordsText, answerSeparators, startIndex }: WorkTask,
+	doc: Document
+) {
+	const getQuestionNumber = () =>
+		Array.from(doc.querySelectorAll('.problems-aside .subject-item.J_order')).findIndex((el) =>
+			el.classList.contains('active')
+		) + 1 || undefined;
 	const redundanceWords = redundanceWordsText.split('\n').filter(Boolean);
 	const titleTransform = (titles: (HTMLElement | undefined)[]) =>
 		titles
@@ -837,12 +844,12 @@ function createYktAnswerWorker({
 		elements: {
 			// 题干：选择题/主观题为 .problem-body；填空题的题干与空格输入框混排在
 			// .item-body 的第一个 div 中（无 .problem-body），取该容器兜底
-			title: (root) => {
+			title: (root: HTMLElement | Document) => {
 				const pb = $$el('.problem-body', root as HTMLElement);
 				return pb.length ? pb : $$el('.item-body > div', root as HTMLElement).slice(0, 1);
 			},
 			type: '.item-type',
-			options: (root) => {
+			options: (root: HTMLElement | Document) => {
 				// 选择题为选项 label（element-ui radio/checkbox）
 				const labels = $$el('ul[class*="list-unstyled"] li label', root);
 				if (labels.length) {
@@ -915,14 +922,7 @@ function createYktAnswerWorker({
 				}
 			);
 		},
-		// 检测到题目即在结果面板占位（等待搜索中），随后状态推进原地更新
-		onQuestionDetected(current) {
-			updateDynamicResult(current, titleTransform);
-		},
-		onResultsUpdate(current, _, res) {
-			// 逐题更新搜索结果面板（等待搜索中→等待答题中→已答题/失败）
-			updateDynamicResult(current, titleTransform);
-		}
+		...dynamicResultHandlers(startIndex, titleTransform, getQuestionNumber)
 	});
 
 	return { worker, questionRootRef };
@@ -1013,7 +1013,8 @@ async function waitYktWorkConfirmDialog(doc: Document): Promise<void> {
 async function runYktAnswerLoop(
 	worker: OCSWorker<any>,
 	questionRootRef: HTMLElement[],
-	doc: Document
+	doc: Document,
+	startIndex: number
 ): Promise<{ results: WorkResult<any>[]; completedAll: boolean }> {
 	const allResults: WorkResult<any>[] = [];
 	try {
@@ -1051,23 +1052,32 @@ async function runYktAnswerLoop(
 			break;
 		}
 		// 每轮重新计算未完成列表（提交后平台会更新状态标记）
-		const unfinished = getUnfinishedNavItems().filter(
-			(el) => !processedOrders.has(el.getAttribute('data-order') ?? '')
+		const remaining = getUnfinishedNavItems();
+		const cards = Array.from(doc.querySelectorAll<HTMLElement>('.problems-aside .subject-item.J_order'));
+		const unfinished = remaining.filter(
+			(el) => cards.indexOf(el) >= startIndex && !processedOrders.has(el.getAttribute('data-order') ?? '')
 		);
 		if (unfinished.length === 0) {
-			completedAll = true;
+			completedAll = !remaining.some((el) => cards.indexOf(el) < startIndex);
 			break;
 		}
 		// 当前激活的未完成题优先作答，否则点击切换到第一个未完成题
-		let target = unfinished.find((n) => n.classList.contains('active'));
-		if (!target) {
-			target = unfinished[0];
+		let target = startIndex ? undefined : unfinished.find((n) => n.classList.contains('active'));
+		target ??= unfinished[0];
+		if (!target.classList.contains('active')) {
 			prevMarker = currentYktQuestionMarker(doc);
 			target.click();
 			await $.sleep(1000);
 			await waitYktWorkConfirmDialog(doc);
 		}
 		await waitYktQuestionReady(prevMarker, doc);
+		if (worker.isClose) break;
+		if (
+			startIndex &&
+			doc.querySelector('.problems-aside .subject-item.J_order.active')?.getAttribute('data-order') !==
+				target.getAttribute('data-order')
+		)
+			break;
 		const marker = currentYktQuestionMarker(doc);
 		// 防死循环：marker 重复说明切换失败/状态异常
 		if (marker && processedMarkers.has(marker)) {
@@ -1090,6 +1100,7 @@ async function runYktAnswerLoop(
 		}
 		try {
 			const results = await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
+			if (worker.isClose) break;
 			allResults.push(...results);
 			const finished = !!results[0]?.result?.finish;
 			// 平台切换题目不会保存答案，必须每题作答后立即提交
@@ -1115,14 +1126,16 @@ async function runYktAnswerLoop(
  *（平台切题不保存答案，必须逐题提交）。
  * 全部完成后任务点自动标记完成，学习流程继续下一节。
  */
-function createYktEmbeddedWorkLoop(opts: CommonWorkOptions, doc: Document, onDone: () => void) {
+function createYktEmbeddedWorkLoop(opts: WorkTask, doc: Document, onDone: () => void) {
+	const { startIndex } = opts;
 	// 一题一题动态作答，结果逐题累积，标记为动态答题器以显示手动清空按钮
-	CommonProject.scripts.workResults.methods.init({ dynamic: true });
+	CommonProject.scripts.workResults.methods.init({ dynamic: true, startIndex });
 
-	const { worker, questionRootRef } = createYktAnswerWorker(opts);
+	const { worker, questionRootRef } = createYktAnswerWorker(opts, doc);
 	dynamicWorkTips(worker);
 	(async () => {
-		const { results, completedAll } = await runYktAnswerLoop(worker, questionRootRef, doc);
+		const { results, completedAll } = await runYktAnswerLoop(worker, questionRootRef, doc, startIndex);
+		if (worker.isClose) return;
 		worker.emit('done');
 
 		// 平台切换题目不会保存答案，作答循环中已逐题提交。
@@ -1136,7 +1149,7 @@ function createYktEmbeddedWorkLoop(opts: CommonWorkOptions, doc: Document, onDon
 		} else {
 			$message.success({ content: `作业完成，全部 ${finishCount} 题已作答并逐题提交。` });
 		}
-		onDone();
+		if (!startIndex || completedAll) onDone();
 	})();
 	return worker;
 }

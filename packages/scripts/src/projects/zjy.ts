@@ -2,7 +2,7 @@ import { $, OCSWorker } from '@ocsjs/core';
 import { Project, Script, $ui, $el, $message, $modal, h } from 'easy-us';
 import { volume } from '../utils/configs';
 import { waitForMedia, waitForElement } from '../utils/study';
-import { $msg, CommonWorkOptions, playMedia } from '../utils';
+import { $msg, WorkTask, playMedia } from '../utils';
 import { createSteps } from '../utils/ui';
 import { $console, BackgroundProject } from './background';
 import { CommonProject } from './common';
@@ -346,6 +346,7 @@ export const ZJYProject = Project.create({
 
 							commonWork({
 								mount_script: this,
+								questions: '.subjectDet',
 								workerProvider: (opt) => workOrExam(isWork() ? 'work' : 'exam', opt)
 							});
 						}
@@ -639,9 +640,13 @@ async function waitForQuestions() {
 	);
 }
 
-function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, answerSeparators }: CommonWorkOptions) {
+function workOrExam(
+	type: 'work' | 'exam',
+	{ answererWrappers, period, thread, answerSeparators, questions, startIndex }: WorkTask
+) {
 	$message.info({ content: '开始作业' });
 	CommonProject.scripts.workResults.methods.init({
+		startIndex,
 		questionPositionSyncHandlerType: 'zjy'
 	});
 
@@ -653,7 +658,7 @@ function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, a
 	};
 
 	const worker = new OCSWorker({
-		root: '.subjectDet',
+		root: questions,
 		elements: {
 			title: type === 'work' ? 'h2,h3,h4,h5,h6' : '.titleTest span:not(.xvhao)',
 			options: '.optionList div , .tkInput .el-input, .tkInput .el-textarea'
@@ -722,6 +727,7 @@ function workOrExam(type: 'work' | 'exam', { answererWrappers, period, thread, a
 	worker
 		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
 		.then(() => {
+			if (worker.isClose) return;
 			$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
 			worker.emit('done');
 		})

@@ -11,7 +11,7 @@ import {
 import { $ui, $message, MessageElement, Script, h, CommonEventEmitter, cors, $elements } from 'easy-us';
 import { CommonEvents, CommonProject } from '../projects/common';
 import { $console, BackgroundProject } from '../projects/background';
-import { CommonWorkOptions } from '.';
+import { CommonWorkOptions, WorkTask } from '.';
 import { createIframeControlSession } from './iframe-control-bar';
 import {
 	buildAnswererEnv,
@@ -82,9 +82,10 @@ export function commonWork(options: {
 	 */
 	iframe_control?: boolean;
 	start_delay_seconds?: number;
-	workerProvider: (opts: CommonWorkOptions) => CommonEventEmitter<WorkerEvents> | undefined;
-	beforeRunning?: () => void | Promise<void>;
-	onRestart?: () => void | Promise<void>;
+	/** 整卷传题目节点，逐题页面传答题卡，均按试卷顺序排列。 */
+	questions?: string | (() => HTMLElement[]);
+	workerProvider: (opts: WorkTask) => CommonEventEmitter<WorkerEvents> | undefined;
+	beforeRunning?: (task: WorkTask) => void | Promise<void>;
 	onWorkerCreated?: (worker: CommonEventEmitter<WorkerEvents>) => void | Promise<void>;
 }) {
 	// 置顶当前脚本
@@ -102,7 +103,7 @@ export function commonWork(options: {
 			start();
 		}
 	});
-	let workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
+	const workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
 
 	/** 本次调用的可变状态（实例隔离，不与其它 commonWork 调用共享） */
 	const state: CommonWorkState = {
@@ -125,12 +126,32 @@ export function commonWork(options: {
 		}
 	};
 
+	const position = h('input', {
+		type: 'number',
+		min: '1',
+		step: '1',
+		value: '1',
+		title: '输入起始题号，或点击下方题号选择',
+		style: { width: '64px', textAlign: 'center' }
+	});
+	position.setAttribute('aria-label', '起始题号');
+	const cancelCountdown = () => {
+		state.startBtnPressed = true;
+		if (checkMessage instanceof MessageElement) checkMessage.remove();
+	};
+	position.onfocus = cancelCountdown;
+	const startHere = $ui.button('从此题开始');
+	startHere.onclick = () => {
+		cancelCountdown();
+		start(Number(position.value), 'jump');
+	};
 	/**
 	 * 子 iframe 操控会话：封装子帧侧全部逻辑（顶层操控条渲染/指令监听/暂停提示/按钮状态同步）。
 	 * 未开启 iframe_control 或不在子帧时为 undefined，生命周期中可选调用即可，
 	 * 无需在各处重复判断 iframe_control && self !== top
 	 */
 	const iframeControl = createIframeControlSession({
+		startAt: (number) => start(number, 'jump'),
 		enabled: options.iframe_control,
 		workerProvider: () => state.worker,
 		paused: pausedAccessor
@@ -142,20 +163,11 @@ export function commonWork(options: {
 			workerProvider: () => state.worker,
 			paused: pausedAccessor,
 			onStart: async () => {
-				state.startBtnPressed = true;
-				if (checkMessage instanceof MessageElement) {
-					checkMessage.remove();
-				}
+				cancelCountdown();
 				await closeAnswerWrapperEmptyWarning();
-				start();
+				start(Number(position.value));
 			},
-			onRestart: async () => {
-				state.worker?.emit('close');
-				// 允许 start() 重入（start 内有 running 防重入守卫）
-				state.running = false;
-				await options.onRestart?.();
-				start();
-			}
+			onRestart: () => start(1, 'restart')
 		});
 
 		startBtn.style.flex = '1';
@@ -189,7 +201,10 @@ export function commonWork(options: {
 		// 搜索结果区域复用：仅当被框架重建（detached）后才新建，
 		// 避免 createWorkResultsPanel 每次调用都累积一组 config/store 监听器
 		if (!state.resultPanel?.isConnected) {
-			state.resultPanel = CommonProject.scripts.workResults.methods.createWorkResultsPanel();
+			state.resultPanel = CommonProject.scripts.workResults.methods.createWorkResultsPanel(undefined, (number) => {
+				position.value = String(number);
+				if (!state.running && options.questions) cancelCountdown();
+			});
 		}
 
 		options.mount_script?.panel?.body?.replaceChildren(
@@ -204,6 +219,15 @@ export function commonWork(options: {
 							// 控制面板始终渲染：未开始时为"开始答题"按钮；
 							// start() 后复用 state.controlPanel（暂停 | 重新答题），re-render 不会丢失
 							state.controlPanel || createWorkControlPanel().container,
+							...(options.questions
+								? [
+										h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' } }, [
+											'起始题号',
+											position,
+											startHere
+										])
+								  ]
+								: []),
 							state.resultPanel
 					  ]
 			)
@@ -247,20 +271,44 @@ export function commonWork(options: {
 		});
 	}
 
-	const start = async () => {
-		// 防重入：运行中重复触发（如连点重新开始）直接忽略
-		if (state.running) {
+	const results: SimplifyWorkResult[] = [];
+	let starting = false;
+	const start = async (number = 1, action: 'start' | 'jump' | 'restart' = 'start') => {
+		if (starting || (state.running && action === 'start')) return;
+		if (state.checkFailed) return answerWrapperEmptyWarning(0);
+		const questions =
+			typeof options.questions === 'string'
+				? Array.from(document.querySelectorAll<HTMLElement>(options.questions))
+				: options.questions?.() ?? [];
+		if (!Number.isSafeInteger(number) || number < 1 || (options.questions && !questions[number - 1])) {
+			$message.warn(
+				questions.length ? '请输入 1 到 ' + questions.length + ' 之间的整数题号。' : '未找到可跳转的题目。'
+			);
 			return;
 		}
-		if (state.checkFailed) {
-			return answerWrapperEmptyWarning(0);
+		starting = true;
+		try {
+			if (action !== 'start') {
+				state.worker?.emit('close');
+				state.paused = false;
+				state.running = false;
+			}
+			position.value = String(number);
+			const task = {
+				...CommonProject.scripts.settings.methods.getWorkOptions(),
+				startIndex: number - 1,
+				questions: questions.slice(number - 1)
+			};
+			await options.beforeRunning?.(task);
+			if (options.questions) {
+				if (action === 'restart') results.length = 0;
+				CommonProject.scripts.workResults.methods.prepareQuestions(results, questions.length);
+			}
+			state.worker = options.workerProvider(task);
+			state.running = !!state.worker;
+		} finally {
+			starting = false;
 		}
-		// 重新获取题库配置（防止题库变化事件触发后无法获取到最新题库配置）
-		workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
-		await options.beforeRunning?.();
-		state.running = true;
-		// 运行答题
-		state.worker = options.workerProvider(workOptions);
 
 		if (state.worker) {
 			options.onWorkerCreated?.(state.worker);
@@ -280,10 +328,13 @@ export function commonWork(options: {
 			// 恢复答题视为重新开始工作（isWorkerWorking=true，气泡重新显示）
 			state.worker.on('continuate', () => emitState('start'));
 			state.worker.once('close', () => {
+				state.running = false;
 				emitState('close');
 				iframeControl?.dispose();
 			});
+			const currentWorker = state.worker;
 			state.worker.once('done', () => {
+				if (state.worker !== currentWorker) return;
 				state.running = false;
 				state.controlPanel = null;
 				state.paused = false;
@@ -293,6 +344,7 @@ export function commonWork(options: {
 			});
 		}
 	};
+	if (options.mount_script?.panel) renderPanelBody();
 }
 
 /**
@@ -320,13 +372,13 @@ export function createWorkerControl(options: {
 	paused?: { value: boolean };
 }) {
 	let stopMessage: MessageElement | undefined;
+	options.workerProvider()?.once('close', () => stopMessage?.remove());
 	const paused = options.paused ?? { value: false };
 	const startBtn = $ui.button('▶️开始答题');
 	const restartBtn = $ui.button('🔃重新答题');
 	const controlBtn = $ui.button(paused.value ? '▶️继续' : '⏸暂停');
 
 	startBtn.onclick = () => {
-		startBtn.remove();
 		options.onStart();
 	};
 	restartBtn.onclick = () => {
@@ -450,9 +502,33 @@ export function simplifyWorkResult(
  */
 export function updateDynamicResult(
 	current: WorkResult<any>,
-	titleTransform?: (title: (HTMLElement | undefined)[], index: number) => string
+	titleTransform?: (title: (HTMLElement | undefined)[], index: number) => string,
+	questionNumber?: number
 ) {
-	return CommonProject.scripts.workResults.methods.append(simplifyWorkResult(current, titleTransform));
+	return CommonProject.scripts.workResults.methods.append({
+		...simplifyWorkResult(current, titleTransform),
+		questionNumber
+	});
+}
+
+/** 逐题加载时同一题会多次更新。按结果对象记住原题号，避免相同题干互相覆盖。 */
+export function dynamicResultHandlers(
+	startIndex: number,
+	titleTransform: (title: (HTMLElement | undefined)[], index: number) => string,
+	getNumber?: () => number | undefined
+) {
+	const numbers = new WeakMap<WorkResult<any>, number>();
+	let lastNumber = startIndex;
+	const update = (current: WorkResult<any>) => {
+		let number = numbers.get(current);
+		if (number === undefined) {
+			number = getNumber?.() ?? lastNumber + 1;
+			numbers.set(current, number);
+			lastNumber = number;
+		}
+		return updateDynamicResult(current, titleTransform, number);
+	};
+	return { onQuestionDetected: update, onResultsUpdate: update };
 }
 
 /**

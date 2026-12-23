@@ -13,6 +13,12 @@ export interface CommonWorkOptions {
 	answerSeparators: string;
 }
 
+/** 仅属于本次答题，题号从 0 开始。 */
+export interface WorkTask extends CommonWorkOptions {
+	startIndex: number;
+	questions: HTMLElement[];
+}
+
 /**
  * 创造范围选择器的提示
  */
