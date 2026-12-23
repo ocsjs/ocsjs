@@ -143,7 +143,7 @@ export function commonWork(options: {
 	const startHere = $ui.button('从此题开始');
 	startHere.onclick = () => {
 		cancelCountdown();
-		start(Number(position.value), true);
+		start(Number(position.value), 'jump');
 	};
 	/**
 	 * 子 iframe 操控会话：封装子帧侧全部逻辑（顶层操控条渲染/指令监听/暂停提示/按钮状态同步）。
@@ -151,7 +151,7 @@ export function commonWork(options: {
 	 * 无需在各处重复判断 iframe_control && self !== top
 	 */
 	const iframeControl = createIframeControlSession({
-		startAt: (number) => start(number, true),
+		startAt: (number) => start(number, 'jump'),
 		enabled: options.iframe_control,
 		workerProvider: () => state.worker,
 		paused: pausedAccessor
@@ -167,7 +167,7 @@ export function commonWork(options: {
 				await closeAnswerWrapperEmptyWarning();
 				start(Number(position.value));
 			},
-			onRestart: () => start(1, true)
+			onRestart: () => start(1, 'restart')
 		});
 
 		startBtn.style.flex = '1';
@@ -271,9 +271,10 @@ export function commonWork(options: {
 		});
 	}
 
+	const results: SimplifyWorkResult[] = [];
 	let starting = false;
-	const start = async (number = 1, restart = false) => {
-		if (starting || (state.running && !restart)) return;
+	const start = async (number = 1, action: 'start' | 'jump' | 'restart' = 'start') => {
+		if (starting || (state.running && action === 'start')) return;
 		if (state.checkFailed) return answerWrapperEmptyWarning(0);
 		const questions =
 			typeof options.questions === 'string'
@@ -287,7 +288,7 @@ export function commonWork(options: {
 		}
 		starting = true;
 		try {
-			if (restart) {
+			if (action !== 'start') {
 				state.worker?.emit('close');
 				state.paused = false;
 				state.running = false;
@@ -299,6 +300,10 @@ export function commonWork(options: {
 				questions: questions.slice(number - 1)
 			};
 			await options.beforeRunning?.(task);
+			if (options.questions) {
+				if (action === 'restart') results.length = 0;
+				CommonProject.scripts.workResults.methods.prepareQuestions(results, questions.length);
+			}
 			state.worker = options.workerProvider(task);
 			state.running = !!state.worker;
 		} finally {

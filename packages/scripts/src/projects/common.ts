@@ -1177,78 +1177,69 @@ export const CommonProject = Project.create({
 				}
 			},
 			methods() {
-				return {
-					/**
-					 * 【全量模式】更新指定序号的结果（仅更新该序号，不触碰其他结果）。
-					 * 用于整卷答题：onResultsUpdate(current, index, res) 时逐项推进，
-					 * 数组长度不足时以空占位结果补齐中间空位（多线程答题结果可能乱序到达）。
-					 */
-					update: async (index: number, result: SimplifyWorkResult): Promise<void> => {
-						const data = (await $store.getTab(TAB_WORK_RESULTS_KEY)) || [];
-						const placeholder = {
+				let data: SimplifyWorkResult[] = [];
+				let prepared: SimplifyWorkResult[] | undefined;
+				const publish = () => $store.setTab(TAB_WORK_RESULTS_KEY, data.slice());
+				const ensureSize = (size: number, dataToFill = data) => {
+					while (dataToFill.length < size) {
+						dataToFill.push({
+							questionNumber: dataToFill.length + 1,
 							question: '',
-							searchInfos: [],
+							type: undefined,
 							requested: false,
 							resolved: false,
-							type: undefined
-						} as unknown as SimplifyWorkResult;
-						while (data.length < index) {
-							data.push(placeholder);
-						}
-						result.questionNumber = state.workResult.startIndex + index + 1;
-						data[index] = result;
-						await $store.setTab(TAB_WORK_RESULTS_KEY, data);
-						cacheIfFinished(result);
-						CommonEvents.emitWorkerChanged(result);
-					},
-
-					/**
-					 * 仅可在 【全量模式】 搜题下使用
-					 * 【全量模式】填充全部题目：整卷答题时于 onResultsUpdate 调用，
-					 * 使结果面板立即显示全部题目（等待处理中），随后由 update 逐项推进状态
-					 * （等待搜索中→等待答题中→已答题/失败）。
-					 *
-					 * 与 core 的协作：core worker 在搜题线程启动前会触发首次 onResultsUpdate
-					 * （携带全部题目的空状态），本方法的首次有效调用即发生在此时。
-					 * 仅当传入数组比当前存储更长时才写入（按位置保留已有最新状态），重复调用无副作用。
-					 */
-					fillAll: async (results: SimplifyWorkResult[]): Promise<void> => {
-						results.forEach((result, index) => {
-							result.questionNumber = state.workResult.startIndex + index + 1;
+							searchInfos: []
 						});
-						await $store.setTab(TAB_WORK_RESULTS_KEY, results);
+					}
+				};
+				const write = async (index: number, result: SimplifyWorkResult) => {
+					ensureSize(index);
+					result.questionNumber = index + 1;
+					data[index] = result;
+					await publish();
+					cacheIfFinished(result);
+					CommonEvents.emitWorkerChanged(result);
+				};
+				return {
+					// 同一张试卷切换起点时复用完整结果，答题队列只包含起点及之后的题目。
+					prepareQuestions(results: SimplifyWorkResult[], total: number) {
+						prepared = results;
+						if (results.length > total) results.length = total;
+						results.forEach((result, i) => {
+							if (result.searching) results[i] = { ...result, searching: false };
+						});
+						ensureSize(total, results);
+					},
+					update: (index: number, result: SimplifyWorkResult) => write(state.workResult.startIndex + index, result),
+					fillAll: async (results: SimplifyWorkResult[]): Promise<void> => {
+						const offset = state.workResult.startIndex;
+						ensureSize(offset + results.length);
+						results.forEach((result, i) => {
+							const index = offset + i;
+							const previous = data[index];
+							if (!previous.requested && !previous.resolved && !previous.finish) {
+								data[index] = { ...result, questionNumber: index + 1 };
+							}
+						});
+						await publish();
 					},
 					append: async (result: SimplifyWorkResult): Promise<void> => {
 						CommonProject.scripts.workResults.cfg.dynamicResults = true;
-						const data = (await $store.getTab(TAB_WORK_RESULTS_KEY)) || [];
-						// 空题目文本不参与匹配（防止多个空标题占位互相覆盖）
-						const index =
-							result.questionNumber !== undefined
-								? data.findIndex((r: SimplifyWorkResult) => r.questionNumber === result.questionNumber)
-								: result.question
-								? data.findIndex((r: SimplifyWorkResult) => r.question === result.question)
-								: -1;
-						result.questionNumber ??= state.workResult.startIndex + (index >= 0 ? index : data.length) + 1;
-						if (index >= 0) {
-							data[index] = result;
-						} else {
-							data.push(result);
-						}
-						await $store.setTab(TAB_WORK_RESULTS_KEY, data);
-						cacheIfFinished(result);
-						CommonEvents.emitWorkerChanged(result);
+						if (result.questionNumber !== undefined) return write(result.questionNumber - 1, result);
+						// 超星非整卷模式跨页累积，未提供题号时按非空题干匹配。
+						data = (await $store.getTab(TAB_WORK_RESULTS_KEY)) || [];
+						const index = result.question ? data.findIndex((r) => r.question === result.question) : -1;
+						await write(index < 0 ? data.length : index, result);
 					},
-					/**
-					 * 清空搜索结果
-					 */
 					clearResults: () => {
-						return $store.setTab(TAB_WORK_RESULTS_KEY, []);
+						data.length = 0;
+						return publish();
 					},
 					getResults(): Promise<SimplifyWorkResult[]> | undefined {
 						return $store.getTab(TAB_WORK_RESULTS_KEY) || undefined;
 					},
 					/**
-					 * 开始新答题前初始化：清空搜索结果并重置内部状态
+					 * 开始答题时初始化结果面板
 					 * @param opts.dynamic 是否为动态答题器（题目动态加载，结果逐题累积），动态答题器会显示手动清空按钮
 					 */
 					init(opts?: {
@@ -1260,9 +1251,11 @@ export const CommonProject = Project.create({
 						CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType =
 							opts?.questionPositionSyncHandlerType;
 						CommonProject.scripts.workResults.cfg.dynamicResults = opts?.dynamic ?? false;
-						// 清空搜索结果（进度统计由结果数组派生，无需额外重置）。
-						// 注意：此处不能 return 该调用，否则 init 的推断返回类型会依赖 CommonProject 自身形成 TS7022 循环
-						CommonProject.scripts.workResults.methods.clearResults();
+						data = prepared ?? [];
+						prepared = undefined;
+						ensureSize(state.workResult.startIndex);
+						CommonProject.scripts.workResults.cfg.currentResultIndex = state.workResult.startIndex;
+						publish();
 					},
 					/**
 					 * 创建搜索结果面板
