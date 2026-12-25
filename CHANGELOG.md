@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.11.0](https://github.com/ocsjs/ocsjs/compare/5.10.7...5.11.0) (2026-12-22)
+
+
+### ✨ 新功能
+
+* **gui:** 增加题库控件功能 ([bb6b024](https://github.com/ocsjs/ocsjs/commit/bb6b024b04e3e88868a04dd4d7e623a7c17a517a))
+* 导出内置 EasyUS 版本以新的 GUI 题库控件API ([5cf6d37](https://github.com/ocsjs/ocsjs/commit/5cf6d37dd4ecdfeb0ab69955bdd7f8e9a81f1923))
+
+
+### 🐛 问题修复
+
+* **gui:** 避免 tooltip 拦截下方点击 ([a97b589](https://github.com/ocsjs/ocsjs/commit/a97b589a8d01e33d83b036917bd4c80075f9aec3))
+* **search:** 增加搜题响应大小边界 ([b2aa996](https://github.com/ocsjs/ocsjs/commit/b2aa9961673d6838464ff80b6ee6ea51378c6667))
+
+
+### ⚡ 优化改进
+
+* 优化职教云自动答题时搜题界面自动出现 ([c6803d0](https://github.com/ocsjs/ocsjs/commit/c6803d0bfd9840bd9d9d0a8d08e2c2308016b5df))
+* 增加超星学习通 xuexitong.com 新域名 ([e674231](https://github.com/ocsjs/ocsjs/commit/e67423186594199c1212fb7b2f760e7b42691d67))
+* 增加超星考试人脸版本不运行，并且多次触发答题的BUG ([8474e1f](https://github.com/ocsjs/ocsjs/commit/8474e1f446148daf192613e3a8afd8255384e280))
+
 ## [5.10.7](https://github.com/ocsjs/ocsjs/compare/5.10.6...5.10.7) (2026-12-18)
 
 
