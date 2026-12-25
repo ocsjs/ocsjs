@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.11.1](https://github.com/ocsjs/ocsjs/compare/5.11.0...5.11.1) (2026-12-25)
+
+
+### 🐛 问题修复
+
+* **yuketang:** 兼容新版 AI 课程作业答题 ([920de56](https://github.com/ocsjs/ocsjs/commit/920de56739d765ce9275433715c5eb5b0e3730a8))
+
 ## [5.11.0](https://github.com/ocsjs/ocsjs/compare/5.10.7...5.11.0) (2026-12-22)
 
 
