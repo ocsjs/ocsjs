@@ -97,9 +97,17 @@ type RequestList = {
 }[];
 
 /**
- * 题库缓存类型
+ * 题库缓存类型。
+ * 新缓存使用结构化选项数组，避免拼接后丢失选项边界；兼容旧版无选项或字符串选项缓存。
  */
-type QuestionCache = { title: string; answer: string; from: string; homepage: string; ai?: boolean };
+type QuestionCache = {
+	title: string;
+	options?: string[] | string;
+	answer: string;
+	from: string;
+	homepage: string;
+	ai?: boolean;
+};
 
 /** 题库缓存单条大小上限：超过则不入库（异常巨型条目无缓存价值，且会放大 GM 全量序列化耗时） */
 const QUESTION_CACHE_ITEM_MAX_BYTES = 64 * 1024;
@@ -108,6 +116,24 @@ const QUESTION_CACHE_TOTAL_MAX_BYTES = 1024 * 1024;
 
 /** UTF-8 字节长度（与「开发者调试」面板 Store 占用统计口径一致） */
 const byteLengthOf = (text: string) => new TextEncoder().encode(text).length;
+const normalizeQuestionCacheText = (text: string) => text.replace(/\s+/g, ' ').trim();
+const normalizeQuestionCacheOptions = (options?: string[] | string) => {
+	if (Array.isArray(options)) return options.map(normalizeQuestionCacheText);
+	// 字符串是旧版格式，不拆分、不折叠内部空白，避免旧格式中的选项边界歧义扩散到新格式。
+	return options ? [options.trim()] : [];
+};
+const isSameQuestionCacheOptions = (left?: string[] | string, right?: string[] | string) => {
+	const a = normalizeQuestionCacheOptions(left);
+	const b = normalizeQuestionCacheOptions(right);
+	return a.length === b.length && a.every((option, index) => option === b[index]);
+};
+const questionCacheByteLength = (cache: QuestionCache) =>
+	byteLengthOf(cache.title) +
+	byteLengthOf(Array.isArray(cache.options) ? cache.options.join('\n') : cache.options || '') +
+	byteLengthOf(cache.answer);
+const isSameQuestionCacheQuestion = (cache: QuestionCache, title: string, options?: string[] | string) =>
+	normalizeQuestionCacheText(cache.title) === normalizeQuestionCacheText(title) &&
+	isSameQuestionCacheOptions(cache.options, options);
 
 /**
  * 题库缓存的 tab 域存储键。
@@ -124,11 +150,14 @@ const byteLengthOf = (text: string) => new TextEncoder().encode(text).length;
  */
 const QUESTION_CACHE_TAB_KEY = 'background.data.question-caches';
 
-/** 合并新条目到缓存数组（去重 + 200 条截断 + 1MB 总量尾剔除，原地修改） */
+/** 合并新条目到缓存数组（按题干+选项+答案去重，200 条截断 + 1MB 总量尾剔除，原地修改） */
 function mergeQuestionCaches(caches: QuestionCache[], items: QuestionCache[]) {
 	for (const item of items) {
 		// 去重
-		if (caches.find((c) => c.title === item.title && c.answer === item.answer) === undefined) {
+		if (
+			caches.find((c) => isSameQuestionCacheQuestion(c, item.title, item.options || '') && c.answer === item.answer) ===
+			undefined
+		) {
 			caches.unshift(item);
 		}
 	}
@@ -139,7 +168,7 @@ function mergeQuestionCaches(caches: QuestionCache[], items: QuestionCache[]) {
 	// 限制总字节数：从尾部（最旧）剔除直至达标
 	let totalBytes = 0;
 	for (let i = 0; i < caches.length; i++) {
-		totalBytes += byteLengthOf(caches[i].title) + byteLengthOf(caches[i].answer);
+		totalBytes += questionCacheByteLength(caches[i]);
 		if (totalBytes > QUESTION_CACHE_TOTAL_MAX_BYTES) {
 			caches.splice(i);
 			break;
@@ -147,11 +176,11 @@ function mergeQuestionCaches(caches: QuestionCache[], items: QuestionCache[]) {
 	}
 }
 
-/** 在缓存数组中查找匹配答案 */
-function findInQuestionCaches(caches: QuestionCache[], title: string): SearchInformation[] {
+/** 在缓存数组中查找题干与选项均匹配的答案 */
+function findInQuestionCaches(caches: QuestionCache[], title: string, options: string[] | string): SearchInformation[] {
 	const results: SearchInformation[] = [];
 	for (const cache of caches) {
-		if (cache.title.trim() === title.trim()) {
+		if (isSameQuestionCacheQuestion(cache, title, options)) {
 			results.push({
 				name: cache.from,
 				homepage: cache.homepage,
@@ -337,7 +366,7 @@ export const BackgroundProject = Project.create({
 					addQuestionCache: async (...questionCacheItems: QuestionCache[]) => {
 						// 单条大小限制
 						const items = questionCacheItems.filter(
-							(item) => byteLengthOf(item.title) + byteLengthOf(item.answer) <= QUESTION_CACHE_ITEM_MAX_BYTES
+							(item) => questionCacheByteLength(item) <= QUESTION_CACHE_ITEM_MAX_BYTES
 						);
 						if (items.length === 0) {
 							return;
@@ -357,6 +386,7 @@ export const BackgroundProject = Project.create({
 												.filter((res) => res[1])
 												.map((res) => ({
 													title: r.question,
+													options: r.options,
 													answer: res[1],
 													from: i.name.replace(/【题库缓存】/g, ''),
 													homepage: i.homepage || ''
@@ -371,10 +401,12 @@ export const BackgroundProject = Project.create({
 					/**
 					 * 将题库缓存作为题库并进行题目搜索
 					 * @param title 题目
+					 * @param options 有序选项数组（兼容旧字符串格式）；与题干共同作为缓存匹配依据
 					 * @param whenSearchEmpty 当搜索结果为空，或者题库缓存功能被关闭时执行的函数
 					 */
 					searchAnswerInCaches: async (
 						title: string,
+						options: string[] | string,
 						whenSearchEmpty: () => SearchInformation[] | Promise<SearchInformation[]>
 					): Promise<SearchInformation[]> => {
 						if (CommonProject.scripts.settings.cfg.enableQuestionCaches === false) {
@@ -383,7 +415,7 @@ export const BackgroundProject = Project.create({
 
 						// tab 域存储：任意 frame 直接读取，无需 cors 路由
 						const caches: QuestionCache[] = (await $store.getTab(QUESTION_CACHE_TAB_KEY)) || [];
-						const results = findInQuestionCaches(caches, title);
+						const results = findInQuestionCaches(caches, title, options);
 
 						if (results.length === 0) {
 							return await whenSearchEmpty();

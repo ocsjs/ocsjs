@@ -511,9 +511,10 @@ export function formatExtractedText(raw: string): string {
  * 结构化 DOM 遍历：提取文本与图片 URL。
  *
  * 替代旧的 `optimizationElementWithImage(...).innerText` 链路：
- * - 不改造 DOM、不读 innerText、不用正则。
+ * - 不改造 DOM、不读 innerText。
  * - `text` 产出原始 URL 文本（URL 两侧加空格分隔，避免相邻 URL 拼接）。
  * - `images` 额外返回按文档顺序的 URL 数组，供 createImageSuggestion 跳过正则。
+ * - 支持 img.src/currentSrc、常见懒加载属性、srcset、data-background 与内联背景图。
  * - 跳过 `display:none` 的元素（模拟 innerText 对非渲染节点的跳过）。
  * - 对 detached 元素（如 zhs 由 JSON HTML 构建的 div）同样适用。
  * - MathJax 公式（mjx-container）线性化为纯文本（见 {@link extractMathJaxText}）。
@@ -529,6 +530,22 @@ export function extractTextWithImages(
 ): { text: string; images: string[] } {
 	const parts: string[] = [];
 	const images: string[] = [];
+	const resolveImageUrl = (value: string) => {
+		const url = value.trim();
+		if (!url) return '';
+		try {
+			return new URL(url, root.ownerDocument?.baseURI).href;
+		} catch {
+			return url;
+		}
+	};
+	const appendImage = (value: string) => {
+		const url = resolveImageUrl(value);
+		if (url) {
+			parts.push(` ${url} `);
+			images.push(url);
+		}
+	};
 	const walk = (node: Node) => {
 		if (node.nodeType === Node.TEXT_NODE) {
 			parts.push(normalizeTextNode(node.textContent || ''));
@@ -539,11 +556,16 @@ export function extractTextWithImages(
 		if (el.tagName === 'IMG') {
 			const img = el as HTMLImageElement;
 			if (opts?.imgFilter && !opts.imgFilter(img)) return;
-			const url = img.src;
-			if (url) {
-				parts.push(` ${url} `);
-				images.push(url);
-			}
+			const srcset = img.getAttribute('srcset')?.split(',')[0].trim().split(/\s+/)[0];
+			const url =
+				img.currentSrc ||
+				img.getAttribute('data-src') ||
+				img.getAttribute('data-original') ||
+				img.getAttribute('data-lazy-src') ||
+				srcset ||
+				img.src ||
+				'';
+			appendImage(url);
 			return;
 		}
 		// MathJax v3 SVG 公式（zhs 等平台公式题的新渲染方式）：线性化为纯文本，不再递归内部 SVG
@@ -557,6 +579,20 @@ export function extractTextWithImages(
 			return;
 		}
 
+		const backgroundValues = [el.getAttribute('data-background') || '', el.style?.backgroundImage || ''];
+		const elementBackgrounds = new Set<string>();
+		for (const value of backgroundValues) {
+			const matches = Array.from(value.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi));
+			const urls = matches.length ? matches.map((match) => match[2]) : value && value !== 'none' ? [value] : [];
+			for (const url of urls) {
+				const resolved = resolveImageUrl(url);
+				if (resolved && !elementBackgrounds.has(resolved)) {
+					elementBackgrounds.add(resolved);
+					appendImage(resolved);
+				}
+			}
+		}
+
 		const display = getElementDisplay(el);
 		if (display === 'none') return;
 
@@ -567,6 +603,35 @@ export function extractTextWithImages(
 	};
 	walk(root);
 	return { text: formatExtractedText(parts.join('')), images };
+}
+
+/**
+ * 搜题阶段生成的缓存身份。
+ * 写结果时直接复用，避免平台专用搜题转换与通用 DOM 提取产生不同的题干或选项。
+ */
+const questionCacheKeys = new WeakMap<WorkContext<any>, { title: string; options: string[]; cacheable: boolean }>();
+
+/** 图片没有任何可用 URL 时，文本可能退化完全相同，不能安全复用或写入缓存。 */
+function isQuestionCacheable(elements: any, ctx: WorkContext<any>) {
+	const roots = [...(elements.titles ?? []), ...(ctx.elements.options ?? [])].filter(Boolean) as HTMLElement[];
+	return roots.every((root) => {
+		const images = [
+			...(root.tagName === 'IMG' ? [root as HTMLImageElement] : []),
+			...Array.from(root.querySelectorAll('img'))
+		];
+		return images.every(
+			(img) =>
+				!!(
+					img.currentSrc ||
+					img.getAttribute('src')?.trim() ||
+					img.getAttribute('data-src')?.trim() ||
+					img.getAttribute('data-original')?.trim() ||
+					img.getAttribute('data-lazy-src')?.trim() ||
+					img.getAttribute('srcset')?.trim() ||
+					((img.getAttribute('data-latex') || img.getAttribute('data-slatex'))?.trim() ?? false)
+				)
+		);
+	});
 }
 
 /**
@@ -589,20 +654,23 @@ export function simplifyWorkResult(
 			.filter(Boolean)
 			.join('<br>') ||
 		'';
+	const cacheKey = wr.ctx ? questionCacheKeys.get(wr.ctx) : undefined;
 	return {
 		requested: wr.requested,
 		searching: wr.searching,
 		resolved: wr.resolved,
 		error: wr.error,
 		type: wr.ctx?.type,
-		question,
-		options:
-			wr.ctx?.type === 'completion'
-				? []
-				: wr.ctx?.elements.options
-						?.filter(Boolean)
-						.map((o) => extractTextWithImages(o!).text.replace(/\s+/g, ' ').trim()) || [],
+		question: cacheKey?.title ?? question,
+		options: cacheKey
+			? [...cacheKey.options]
+			: wr.ctx?.type === 'completion'
+			? []
+			: wr.ctx?.elements.options
+					?.filter(Boolean)
+					.map((o) => extractTextWithImages(o!).text.replace(/\s+/g, ' ').trim()) || [],
 		finish: wr.result?.finish,
+		questionCacheable: cacheKey?.cacheable,
 		searchInfos:
 			wr.ctx?.searchInfos.map((sr) => ({
 				error: sr.error,
@@ -664,23 +732,23 @@ export const closeAnswerWrapperEmptyWarning = cors.defineTopFunction(() => {
 	answererWrapperUnsetMessage = undefined;
 });
 
+type CommonAnswererTransformResult = { text: string; images?: string[]; cacheOptions?: string[] };
+
 /**
  * 创建通用的 answerer 回调，封装搜题缓存、延迟、env 构建、AI 图片建议等公共逻辑
  * @param options.titleTransform 标题转换函数，接收 (elements, ctx)，返回字符串标题
  * @param options.optionsTransform 选项转换函数（可选），接收 (elements, ctx)，返回选项文本字符串；
- *   默认取 ctx.elements.options 的 innerText 拼接
+ *   默认取 ctx.elements.options 的 innerText 拼接。对象返回值可用 cacheOptions 保留结构化选项边界。
  * @param options.answererWrappers 题库配置
  * @param options.period 搜题间隔（秒），默认 3
  */
 export function createCommonAnswerer(options: {
-	titleTransform: (elements: any, ctx: WorkContext<any>) => string | { text: string; images?: string[] };
-	optionsTransform?: (elements: any, ctx: WorkContext<any>) => string | { text: string; images?: string[] };
+	titleTransform: (elements: any, ctx: WorkContext<any>) => string | CommonAnswererTransformResult;
+	optionsTransform?: (elements: any, ctx: WorkContext<any>) => string | CommonAnswererTransformResult;
 	answererWrappers: AnswererWrapper[];
 	period?: number;
 }) {
-	const normalize = (
-		v: string | { text: string; images?: string[] } | undefined
-	): { text: string; images?: string[] } => {
+	const normalize = (v: string | CommonAnswererTransformResult | undefined): CommonAnswererTransformResult => {
 		if (v == null) return { text: '' };
 		return typeof v === 'string' ? { text: v } : v;
 	};
@@ -697,17 +765,18 @@ export function createCommonAnswerer(options: {
 			throw new Error('题目为空，请查看题目是否为空，或者忽略此题');
 		}
 		const titleImages = titleResult.images;
+		const defaultOptionTexts = options.optionsTransform
+			? []
+			: (ctx.elements.options ?? []).filter(Boolean).map((o: HTMLElement | null) => o!.innerText);
+		const optResult = options.optionsTransform
+			? normalize(options.optionsTransform(elements, ctx))
+			: { text: defaultOptionTexts.join('\n'), cacheOptions: defaultOptionTexts };
+		const cacheOptions = optResult.cacheOptions ?? (optResult.text ? optResult.text.split('\n') : []);
+		const cacheable = isQuestionCacheable(elements, ctx);
+		questionCacheKeys.set(ctx, { title, options: [...cacheOptions], cacheable });
 
-		return await BackgroundProject.scripts.data.methods.searchAnswerInCaches(title, async () => {
+		const searchAnswerer = async () => {
 			await $.sleep((options.period ?? 3) * 1000);
-			const optResult = normalize(
-				options.optionsTransform
-					? options.optionsTransform(elements, ctx)
-					: (ctx.elements.options ?? [])
-							.filter(Boolean)
-							.map((o: HTMLElement | null) => o!.innerText)
-							.join('\n')
-			);
 			const questionHasImages =
 				(titleImages?.length ?? 0) + (optResult.images?.length ?? 0) > 0 ||
 				QUESTION_IMAGE_REGEX.test(title) ||
@@ -755,7 +824,11 @@ export function createCommonAnswerer(options: {
 				}
 			}
 			return searchInfos;
-		});
+		};
+		if (!cacheable) {
+			return await searchAnswerer();
+		}
+		return await BackgroundProject.scripts.data.methods.searchAnswerInCaches(title, cacheOptions, searchAnswerer);
 	};
 }
 

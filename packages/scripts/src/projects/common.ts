@@ -115,11 +115,11 @@ const count = (results: SimplifyWorkResult[]) => ({
 /**
  * 答题完成（finish === true）的结果自动写入题库缓存。
  * 集成在 update/append 中，调用方无需再单独调用 addQuestionCacheFromWorkResult；
- * 重复写入由 addQuestionCache 按 题目+答案 去重。
- * 接入全局设置的题库缓存开关（与 searchAnswerInCaches 读取侧语义一致：仅显式关闭时跳过）。
+ * 重复写入由 addQuestionCache 按 题目+选项+答案 去重。
+ * 接入全局设置的题库缓存开关；图片缺少任何可用 URL 时跳过写入，避免空图片身份碰撞。
  */
 const cacheIfFinished = (result: SimplifyWorkResult) => {
-	if (CommonProject.scripts.settings.cfg.enableQuestionCaches === false) {
+	if (CommonProject.scripts.settings.cfg.enableQuestionCaches === false || result.questionCacheable === false) {
 		return;
 	}
 	if (result.finish === true) {

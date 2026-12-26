@@ -101,6 +101,8 @@ export interface SimplifyWorkResult {
 	error?: string;
 	/** 是否完成 */
 	finish?: boolean;
+	/** 是否允许写入题库缓存；图片缺少任何可用 URL 时为 false，避免空图片身份碰撞。 */
+	questionCacheable?: boolean;
 	/** 正在等待 查题 线程处理 */
 	requested: boolean;
 	/** 正在搜题中（供结果面板显示等待动画） */
