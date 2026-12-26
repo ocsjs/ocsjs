@@ -2814,6 +2814,7 @@ function gxkWorkAndExam(
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => optionExtract(o));
 				return {
 					text: optResults.map((r: { text: string }) => r.text).join('\n'),
+					cacheOptions: optResults.map((r: { text: string }) => r.text),
 					images: optResults.flatMap((r: { images: string[] }) => r.images)
 				};
 			},
@@ -3068,6 +3069,7 @@ function smartWork(
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
 				return {
 					text: optResults.map((r: { text: string }) => r.text).join('\n'),
+					cacheOptions: optResults.map((r: { text: string }) => r.text),
 					images: optResults.flatMap((r: { images: string[] }) => r.images)
 				};
 			},
@@ -3211,6 +3213,7 @@ function smartExam(
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
 				return {
 					text: optResults.map((r: { text: string }) => r.text).join('\n'),
+					cacheOptions: optResults.map((r: { text: string }) => r.text),
 					images: optResults.flatMap((r: { images: string[] }) => r.images)
 				};
 			},
@@ -3370,11 +3373,12 @@ function fusioncourseWork(
 		answerer: createCommonAnswerer({
 			titleTransform: (elements) => titleTransform(elements.titles),
 			// 选项含 MathJax 公式（innerText 为空），需结构化线性化后参与搜题
-			optionsTransform: (elements) =>
-				(elements.options ?? [])
+			optionsTransform: (elements) => {
+				const cacheOptions = (elements.options ?? [])
 					.filter(Boolean)
-					.map((o: HTMLElement) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim())
-					.join('\n'),
+					.map((o: HTMLElement) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim());
+				return { text: cacheOptions.join('\n'), cacheOptions };
+			},
 			answererWrappers,
 			period
 		}),
@@ -3613,11 +3617,12 @@ function hikeHomework(
 		answerer: createCommonAnswerer({
 			titleTransform: (elements) => titleTransform(elements.titles),
 			// 选项含 MathJax 公式（innerText 为空），需结构化线性化后参与搜题
-			optionsTransform: (elements) =>
-				(elements.options ?? [])
+			optionsTransform: (elements) => {
+				const cacheOptions = (elements.options ?? [])
 					.filter(Boolean)
-					.map((o: HTMLElement) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim())
-					.join('\n'),
+					.map((o: HTMLElement) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim());
+				return { text: cacheOptions.join('\n'), cacheOptions };
+			},
 			answererWrappers,
 			period
 		}),

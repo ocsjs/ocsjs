@@ -1410,6 +1410,7 @@ function workOrExam(
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
 				return {
 					text: optResults.map((r) => r.text).join('\n'),
+					cacheOptions: optResults.map((r) => r.text),
 					images: optResults.flatMap((r) => r.images)
 				};
 			},
@@ -2602,6 +2603,7 @@ async function answerVideoQuiz(submit: HTMLElement, handled: Set<string>, isCurr
 		titleTransform: () => title,
 		optionsTransform: () => ({
 			text: optionTexts.join('\n'),
+			cacheOptions: optionTexts,
 			images: optionContents.flatMap(({ images }) => images)
 		}),
 		answererWrappers,
@@ -3099,7 +3101,11 @@ const JobRunner = {
 					ctx.type = type as any;
 					if (type === 'completion') return '';
 					const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
-					return { text: optResults.map((r) => r.text).join('\n'), images: optResults.flatMap((r) => r.images) };
+					return {
+						text: optResults.map((r) => r.text).join('\n'),
+						cacheOptions: optResults.map((r) => r.text),
+						images: optResults.flatMap((r) => r.images)
+					};
 				},
 				answererWrappers,
 				period

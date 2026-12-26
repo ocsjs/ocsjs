@@ -1078,7 +1078,11 @@ function createYktAnswerWorker({
 				const results: { text: string; images: string[] }[] = (elements.options ?? []).map((o: HTMLElement) =>
 					optionExtract(o)
 				);
-				return { text: results.map((r) => r.text).join('\n'), images: results.flatMap((r) => r.images) };
+				return {
+					text: results.map((r) => r.text).join('\n'),
+					cacheOptions: results.map((r) => r.text),
+					images: results.flatMap((r) => r.images)
+				};
 			},
 			answererWrappers,
 			period

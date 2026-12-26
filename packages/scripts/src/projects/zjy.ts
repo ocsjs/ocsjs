@@ -686,11 +686,12 @@ function workOrExam(
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
 			titleTransform: (elements, _ctx) => titleTransform(elements.titles),
-			optionsTransform: (elements) =>
-				(elements.options ?? [])
+			optionsTransform: (elements) => {
+				const cacheOptions = (elements.options ?? [])
 					.filter(Boolean)
-					.map((o: HTMLElement) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim())
-					.join('\n'),
+					.map((o: HTMLElement) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim());
+				return { text: cacheOptions.join('\n'), cacheOptions };
+			},
 			answererWrappers,
 			period
 		}),
