@@ -21,6 +21,9 @@ export class AnswerWrapperParser {
 					if (typeof item.handler !== 'string') {
 						throw new Error(`第 ${i + 1} 个题库的 解析器(handler) 为空`);
 					}
+					if (item.handler_v2 !== undefined && typeof item.handler_v2 !== 'string') {
+						throw new Error(`第 ${i + 1} 个题库的 handler_v2 应为字符串`);
+					}
 					if (item.headers && typeof item.headers !== 'object') {
 						throw new Error(`第 ${i + 1} 个题库的 头部信息(header) 应为 对象 格式`);
 					}

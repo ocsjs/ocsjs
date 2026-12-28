@@ -155,6 +155,11 @@ export interface AnswererWrapper {
 	 *
 	 */
 	handler: string;
+	/**
+	 * 可选的响应解析协议 V2，支持 { list, extra }。
+	 * 新版 Core 优先使用；旧版忽略此字段并继续使用 handler 数组协议。
+	 */
+	handler_v2?: string;
 	/** 只读控件 GUI 地址；必须为与 url 同源的 HTTP/HTTPS 绝对地址，支持上下文占位符 */
 	gui?: string;
 }

@@ -94,7 +94,8 @@ export async function defaultAnswerWrapperHandler(
 				responseType = 'json',
 				headers = {},
 				data: wrapperData = {},
-				handler = 'return (res)=> [JSON.stringify(res), undefined]'
+				handler = 'return (res)=> [JSON.stringify(res), undefined]',
+				handler_v2
 			} = wrapper;
 			// POST 请求若未显式提供 Content-Type，默认按 JSON 提交
 			if (method.toLocaleLowerCase() === 'post') {
@@ -166,8 +167,9 @@ export async function defaultAnswerWrapperHandler(
 
 				/** 从 handler 获取搜索到的题目和回答 */
 
+				// 双轨协议：新版优先 handler_v2；旧配置或未提供 V2 时回退稳定数组协议。
 				// eslint-disable-next-line no-new-func
-				const responseHandler = Function(handler)();
+				const responseHandler = Function(handler_v2 || handler)();
 				if (typeof responseHandler !== 'function') {
 					throw new Error('handler 响应处理器必须返回一个函数');
 				}
