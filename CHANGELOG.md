@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.11.2](https://github.com/ocsjs/ocsjs/compare/5.11.1...5.11.2) (2026-12-28)
+
+
+### 🐛 问题修复
+
+* **cache:** 保留各平台结构化选项边界 ([81a2e3f](https://github.com/ocsjs/ocsjs/commit/81a2e3f575438d3fd62340074e9b8f7b11c24b5b))
+* **cache:** 统一缓存身份并完善图片题降级 ([87789b5](https://github.com/ocsjs/ocsjs/commit/87789b5e0bc2945eb17e27192f10bd0042ce4059))
+
+
+### ⚡ 优化改进
+
+* 增加双轨题库结果处理器适配支持最新的题库控件功能 ([f84bdf2](https://github.com/ocsjs/ocsjs/commit/f84bdf2ff7c61deb765e793d9ac69655ac72162e))
+
 ## [5.11.1](https://github.com/ocsjs/ocsjs/compare/5.11.0...5.11.1) (2026-12-25)
 
 
