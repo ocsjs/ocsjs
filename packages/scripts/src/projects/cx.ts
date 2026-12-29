@@ -534,6 +534,7 @@ export const CXProject = Project.create({
 			namespace: 'cx.new.mobilelearn',
 			configs: { notes: workNotes },
 			async oncomplete() {
+				// 随堂练习
 				if (location.href.includes('/page/quiz/stu/')) {
 					await waitForElement('.left-question-list');
 					await $.sleep(1000);
@@ -545,7 +546,9 @@ export const CXProject = Project.create({
 						workerProvider: (opts) => mobilelearn(opts)
 					});
 					return;
-				} else if (location.href.includes('/page/questionnaire')) {
+				}
+				// 问卷调查
+				else if (location.href.includes('/page/questionnaire')) {
 					await waitForElement('.question-list');
 					await $.sleep(1000);
 					// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
@@ -1603,13 +1606,12 @@ function mobilelearn(opts: CommonWorkOptions) {
 			)
 			.join(',');
 
-	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
 		root: '.question-item',
 		elements: {
 			titles: '.question-name .html-content-box',
-			options: '.option-result'
+			options: '.option-result, .ofl-ipt'
 		},
 		thread: opts.thread ?? 1,
 		answerSeparators: opts.answerSeparators.split(',').map((s) => s.trim()),
@@ -1632,32 +1634,31 @@ function mobilelearn(opts: CommonWorkOptions) {
 					? 'single'
 					: cl.contains('multiple-choice')
 					? 'multiple'
-					: ctx.elements.options.length === 2
+					: ctx.root.querySelector('.option-fill-list,textarea') !== null
+					? 'completion'
+					: cl.contains('single-choice') && ctx.elements.options.length === 2
 					? 'judgement'
-					: 'completion';
+					: undefined;
 			},
 			async handler(type, answer, option, ctx) {
 				// 如果存在已经选择的选项
 				if (type === 'judgement' || type === 'single' || type === 'multiple') {
-					if (!option?.classList.contains('active')) {
+					if (!option?.parentElement?.classList.contains('active') && !option?.classList.contains('active')) {
 						option.click();
 						await $.sleep(500);
 					}
 				} else if (type === 'completion' && answer.trim()) {
 					const formatted = formatCompletionAnswer(answer);
 					const text = option?.querySelector('textarea');
-					const textareaFrame = option?.querySelector('iframe');
 					if (text) {
 						text.value = formatted;
 					}
-					if (textareaFrame?.contentDocument) {
-						textareaFrame.contentDocument.body.innerHTML = formatted;
+					// input 标签直接填写，新版横向单行/多行填空
+					if (option.tagName === 'INPUT' && option.classList.contains('ofl-ipt')) {
+						(option as HTMLInputElement).value = formatted;
+						option.dispatchEvent(new Event('change'));
 					}
-					if (option?.parentElement?.parentElement) {
-						/** 如果存在保存按钮则点击 */
-						$qs(option?.parentElement?.parentElement, '[onclick*=saveQuestion]')?.click();
-						await $.sleep(500);
-					}
+					await $.sleep(200);
 				}
 			}
 		},
