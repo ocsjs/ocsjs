@@ -345,6 +345,17 @@ export const CXProject = Project.create({
 					attrs: { type: 'checkbox', title: '开启：音频和视频的自动播放' },
 					defaultValue: true
 				},
+				reloadWhenError: {
+					elementClassName: 'config-details',
+					showIf: 'cx.new.study.enables',
+					label: '视频加载失败时自动刷新重试',
+					attrs: {
+						type: 'checkbox',
+						title:
+							'检测到视频网络/格式加载失败时，自动刷新页面重试（最多 3 次），并弹出提示消息；重试失败后跳过当前视频。'
+					},
+					defaultValue: true
+				},
 				enablePPT: {
 					elementClassName: 'config-details',
 					showIf: 'cx.new.study.enables',
@@ -2720,6 +2731,40 @@ function hasVideoSeekRestriction(doc: Document) {
 	return !!tip?.textContent?.includes('未完成任务点前无法拖动或定位进度');
 }
 
+/** 超星视频播放器加载失败提示文本（video.js v7 .vjs-error-display 弹窗） */
+const VIDEO_LOAD_ERROR_TEXTS = [
+	'视频因格式不支持或者服务器或网络的问题无法加载',
+	'网络错误导致视频下载中途失败',
+	'视频文件损坏'
+];
+/** 视频加载失败自动刷新重试上限，防止网络持续异常时无限刷新 */
+const MAX_VIDEO_RELOAD_COUNT = 3;
+const VIDEO_RELOAD_COUNT_KEY = 'cx_video_reload_count';
+
+/**
+ * 检测视频播放器加载失败弹窗。
+ *
+ * 原版自动刷新功能通过全文检索 '网络错误导致视频下载中途失败' 判断，
+ * 新版超星已改为 video.js v7 的 .vjs-error-display 弹窗（文案为
+ * “视频因格式不支持或者服务器或网络的问题无法加载。”），旧检测方式已失效，
+ * 且全文检索会误匹配 #note .tipStyle 中的【9005】转码失败等常驻提示。
+ * 因此只检测可见的错误弹窗文本，不扫描整页文本。
+ */
+function getVideoLoadErrorText(doc: Document): string | undefined {
+	const nodes = Array.from(
+		doc.querySelectorAll<HTMLElement>(
+			'.vjs-error-display .vjs-modal-dialog-content, .vjs-error-display .ans-vjserrdisplay-title, .vjs-modal-dialog-content'
+		)
+	);
+	for (const node of nodes) {
+		if (node.closest('.vjs-hidden') || node.getAttribute('aria-hidden') === 'true') continue;
+		if (!node.getClientRects().length) continue;
+		const text = node.innerText?.trim();
+		if (text && VIDEO_LOAD_ERROR_TEXTS.some((s) => text.includes(s))) return text;
+	}
+	return undefined;
+}
+
 /**
  * 任务点运行器
  */
@@ -2732,10 +2777,11 @@ const JobRunner = {
 			playbackRate: number;
 			volume: number;
 			videoQuizStrategy: VideoQuizStrategy;
+			reloadWhenError?: boolean;
 		},
 		doc: Document
 	) {
-		const { playbackRate = 1, volume = 0 } = setting;
+		const { playbackRate = 1, volume = 0, reloadWhenError = true } = setting;
 
 		const media = await waitForMedia({ root: doc });
 
@@ -2800,6 +2846,7 @@ const JobRunner = {
 		 * 视频播放
 		 */
 		let quizInterval: ReturnType<typeof setInterval> | undefined;
+		let reloadInterval: ReturnType<typeof setInterval> | undefined;
 		let active = true;
 		let searching = false;
 		const handled = new Set<string>();
@@ -2829,21 +2876,43 @@ const JobRunner = {
 				}
 			}, 1000);
 		}
+		// 视频成功开始播放后重置连续失败计数，避免跨视频累积触发上限
+		let playStarted = false;
+		const resetReloadCount = () => {
+			if (playStarted) return;
+			playStarted = true;
+			$store.setTab(VIDEO_RELOAD_COUNT_KEY, 0).catch(() => undefined);
+		};
+		media.addEventListener('playing', resetReloadCount);
+
 		return new Promise<void>((resolve, reject) => {
-			// 检测视频
-			const reloadInterval = setInterval(() => {
-				const errorDiv = $qs(doc, '.vjs-modal-dialog-content');
-				if (
-					['视频文件损坏', '网络错误导致视频下载中途失败', '视频因格式不支持', '网络的问题无法加载'].some((s) =>
-						errorDiv?.innerText.includes(s)
-					)
-				) {
-					$msgwc.error('检测到视频加载失败，即将跳过视频。');
-					setTimeout(() => {
-						clearInterval(reloadInterval);
-						resolve();
-					}, 3000);
+			let reloadScheduled = false;
+			const handleVideoLoadError = async (errorText: string) => {
+				if (reloadScheduled) return;
+				reloadScheduled = true;
+				clearInterval(reloadInterval);
+
+				const reloadCount = Number((await $store.getTab(VIDEO_RELOAD_COUNT_KEY)) || 0);
+				if (reloadWhenError && reloadCount < MAX_VIDEO_RELOAD_COUNT) {
+					await $store.setTab(VIDEO_RELOAD_COUNT_KEY, reloadCount + 1);
+					const msg = `检测到视频加载失败（${errorText}），第 ${
+						reloadCount + 1
+					}/${MAX_VIDEO_RELOAD_COUNT} 次自动刷新重试，即将刷新页面...`;
+					$msgwc.warn({ content: msg, duration: 5 });
+					setTimeout(() => location.reload(), 3000);
+				} else {
+					const msg = reloadWhenError
+						? `视频加载失败，已自动刷新重试 ${MAX_VIDEO_RELOAD_COUNT} 次仍未恢复，即将跳过视频。请检查网络，或在播放器中切换线路（公网2）后手动刷新。`
+						: '检测到视频加载失败，即将跳过视频。可开启「课程学习-高级设置-视频加载失败时自动刷新重试」或手动刷新页面/切换线路。';
+					$msgwc.error({ content: msg, duration: 0 });
+					setTimeout(() => resolve(), 3000);
 				}
+			};
+			// 检测视频加载失败：自动刷新重试（最多 3 次），超限后跳过视频并提示
+			reloadInterval = setInterval(async () => {
+				if (reloadScheduled || !media.isConnected) return;
+				const errorText = getVideoLoadErrorText(doc);
+				if (errorText) await handleVideoLoadError(errorText);
 			}, 3000);
 
 			const playFunction = async () => {
@@ -2880,11 +2949,17 @@ const JobRunner = {
 					.then(() => {
 						applyPlaybackRate();
 					})
-					.catch(reject);
+					.catch((err) => {
+						const errorText = getVideoLoadErrorText(doc);
+						if (errorText) handleVideoLoadError(errorText);
+						else reject(err);
+					});
 			}, 200);
 		}).finally(() => {
 			active = false;
 			clearInterval(quizInterval);
+			clearInterval(reloadInterval);
+			media.removeEventListener('playing', resetReloadCount);
 		});
 	},
 	/**
