@@ -386,7 +386,7 @@ export const IcveMoocProject = Project.create({
 
 		work: new Script({
 			name: '✍️ 作业考试脚本',
-			matches: [['作业考试页面', '/exam']],
+			matches: [['作业考试页面', '/exam/examflow_index.action']],
 			namespace: 'icve.work',
 			configs: {
 				notes: {
@@ -398,7 +398,7 @@ export const IcveMoocProject = Project.create({
 				}
 			},
 			async oncomplete() {
-				$message.warn({ content: '自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡主。', duration: 0 });
+				$message.warn({ content: '自动答题时请勿切换题目，否则可能导致重复搜题或者脚本卡住。', duration: 0 });
 
 				// 回到第一题
 				const resetToBegin = () => {
@@ -431,6 +431,7 @@ export const IcveMoocProject = Project.create({
 						}, 3000);
 					});
 				}
+				// 考试/作业 信息确认界面
 				if (/\/student\/exam\/studentExam_studentInfo.action/.test(window.location.href)) {
 					setTimeout(() => {
 						// 确认答题后，OCS会自动执行 ICVE.scripts.work 的 oncomplete 然后开始答题
@@ -757,10 +758,13 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 			.map((t) => {
 				if (t) {
 					const title = t.cloneNode(true) as HTMLElement;
+					// 题目序号
 					title.querySelector('[name*="questionIndex"]')?.remove();
+					// 题目分数
 					title.querySelector('.q_score')?.remove();
 					const extracted = extractTextWithImages(title);
 					images.push(...extracted.images);
+					// 标题移除掉 questionIndex 后还有一个 、符号，也需要删掉
 					return extracted.text.trim().replace(/^、/, '') || '';
 				}
 				return '';
@@ -795,7 +799,7 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 		root: '.q_content',
 		elements: {
 			titles:
-				'.divQuestionTitle, ' +
+				'.q-title-text, ' +
 				// 单行填空题
 				'[name="fillblankTitle"]',
 			options:
@@ -812,7 +816,15 @@ function work({ answererWrappers, period, thread, answerSeparators }: CommonWork
 				const type = getType(ctx.elements.options) || 'unknown';
 				ctx.type = type;
 				if (type === 'completion') return '';
-				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
+				const optResults = (ctx.elements.options ?? [])
+					.filter(Boolean)
+					.map((o: HTMLElement) => {
+						const el = o.cloneNode(true) as HTMLElement;
+						// 移除选项的符号
+						el.querySelector('[name="optionIndexName"]')?.remove();
+						return el;
+					})
+					.map((o: any) => extractTextWithImages(o));
 				return {
 					text: optResults.map((r: { text: string }) => r.text).join('\n'),
 					cacheOptions: optResults.map((r: { text: string }) => r.text),
