@@ -498,13 +498,17 @@ export const CXProject = Project.create({
 			matches: [
 				['作业页面', '/mooc2/work/dowork'],
 				['考试整卷预览页面', '/mooc2/exam/preview'],
-				['作业完成界面', '/work/view']
+				['作业完成界面', '/work/view'],
+				['作业预览界面', '/work/preview']
 			],
 			namespace: 'cx.new.work',
 			configs: { notes: workNotes },
 			async oncomplete() {
 				if (location.href.includes('/work/view')) {
 					return $message.success({ content: '当前作业已完成，脚本将不再运行。', duration: 0 });
+				}
+				if (location.href.includes('/work/preview')) {
+					return $message.success({ content: '当前作业属于预览模式（可能作答时间已过），自动答题结束。', duration: 0 });
 				}
 				// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
 				await ensureCxFontDecrypted();
