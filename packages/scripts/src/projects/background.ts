@@ -977,7 +977,8 @@ export const BackgroundProject = Project.create({
 										{
 											maskCloseable: false,
 											width: 600,
-											content: $ui.notes([`检测到新版本发布 ${last} ：`, [...(version.notes || [])]]),
+											title: `检测到新版本发布 ${last} ：`,
+											content: h('div', { style: { maxHeight: '600px' } }, [$ui.notes([[...(version.notes || [])]])]),
 											footer: h('div', [
 												h('button', { className: 'base-style-button-secondary', innerText: '跳过此版本' }, (btn) => {
 													btn.onclick = () => {
