@@ -718,7 +718,7 @@ function workAndExam(
 					return '';
 				})
 				.filter((t) => t.trim() !== '')
-				.join(',')
+				.join('\n')
 				// /\u200B/g 排除不可见的空格
 				.replace(/[\u200A-\u200F]/g, ''),
 			redundanceWordsText.split('\n')
@@ -731,10 +731,11 @@ function workAndExam(
 
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: type === 'exam' ? '[class*=questionBody]' : '.u-questionItem',
+		root: type === 'exam' ? '[class*=QuestionContainer]' : '.u-questionItem',
 		elements: {
-			titles: type === 'exam' ? '[class*=questionInfo]' : '.j-title .j-richTxt',
-			options: type === 'exam' ? '[class*=index-module__optionBody]' : '.choices li,.inputArea'
+			titles: type === 'exam' ? '[class*=questionInfo] > p' : '.j-title .j-richTxt',
+			options:
+				type === 'exam' ? '[class*=index-module__optionBody],div[data-question-fill-answer]' : '.choices li,.inputArea'
 		},
 		thread: 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
@@ -756,7 +757,7 @@ function workAndExam(
 			/** 选项文本提供器：替代 innerText，使图片 URL 进入匹配文本 */
 			optionText: (o: HTMLElement) => extractTextWithImages(o).text,
 			/** 自定义处理器 */
-			async handler(type, answer, option) {
+			async handler(type, answer, option, ctx) {
 				if (type === 'judgement' || type === 'single' || type === 'multiple') {
 					if (work_type === 'exam') {
 						const input = option.querySelector('input');
@@ -766,24 +767,38 @@ function workAndExam(
 								return input.click();
 							});
 						}
-					}
-					const text = option.querySelector('.f-richEditorText');
-					const input = option.querySelector('input');
-					if (input && !input?.checked && text) {
-						await networkIdleRequire(rp, async () => {
-							await $.sleep(1000);
-							await rp.click(text);
-						});
+					} else {
+						const text = option.querySelector('.f-richEditorText');
+						const input = option.querySelector('input');
+						if (input && !input?.checked && text) {
+							await networkIdleRequire(rp, async () => {
+								await $.sleep(1000);
+								await rp.click(text);
+							});
+						}
 					}
 				} else if (type === 'completion' && answer.trim()) {
-					const textarea = option.querySelector('textarea');
-					const id = textarea?.getAttribute('id')?.toString() || '';
-					if (id && textarea?.value.trim() !== answer.trim()) {
-						await networkIdleRequire(rp, async () => {
-							await $.sleep(1000);
-							await rp.click('#' + id);
-							await rp.fill('#' + id, answer.trim());
-						});
+					if (work_type === 'exam') {
+						const textarea = option.querySelector('textarea');
+						// 此ID为数字，所以无法使用 # 选择器
+						const id = ctx.root.getAttribute('id');
+						if (id && textarea?.value.trim() !== answer.trim()) {
+							await networkIdleRequire(rp, async () => {
+								await $.sleep(1000);
+								await rp.click(`[id="${id}"] textarea`);
+								await rp.fill(`[id="${id}"] textarea`, answer.trim());
+							});
+						}
+					} else {
+						const textarea = option.querySelector('textarea');
+						const id = textarea?.getAttribute('id')?.toString() || '';
+						if (id && textarea?.value.trim() !== answer.trim()) {
+							await networkIdleRequire(rp, async () => {
+								await $.sleep(1000);
+								await rp.click('#' + id);
+								await rp.fill('#' + id, answer.trim());
+							});
+						}
 					}
 				}
 			}
