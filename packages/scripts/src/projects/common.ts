@@ -588,6 +588,7 @@ export const CommonProject = Project.create({
 							[ZJYProject.scripts.dispatcher, ZJYProject.scripts.study],
 							ZJYProject.scripts.work,
 							IcveMoocProject.scripts.study,
+							IcveMoocProject.scripts['ai-study'],
 							IcveMoocProject.scripts.work,
 							YKTProject.scripts.ai
 						]

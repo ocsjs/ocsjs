@@ -176,7 +176,7 @@ export function createQuestionTitleExtra(question: string, options: string[], ..
  * message and console
  */
 function msgwc(type: keyof typeof $message, attrs: MessageAttrs) {
-	$message[type](attrs);
+	const el = $message[type](attrs);
 	if (type === 'success') {
 		type = 'info';
 	}
@@ -191,6 +191,7 @@ function msgwc(type: keyof typeof $message, attrs: MessageAttrs) {
 		}
 	}
 	$console[type](content);
+	return el;
 }
 /**
  * message and console
