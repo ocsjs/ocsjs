@@ -251,19 +251,14 @@ export const YKTProject = Project.create({
 					await $.sleep(500);
 				}
 
-				// 作业/自测任务点共用：题目在 iframe 内（与主页面同源，可通过 contentDocument 访问）
-				const runIframeWork = async (iframe: HTMLIFrameElement, taskType: YktTaskType) => {
-					if (!iframe.contentDocument) {
-						$msgwc.warn('任务点 iframe 无法访问（可能跨域），跳过自动答题。');
-						return;
-					}
+				// 作业/自测任务点共用：题目可能在同源 iframe 内，也可能直接渲染在主文档中
+				const runWorkInDocument = async (doc: Document, taskType: YktTaskType, isWorkContextAlive: () => boolean) => {
 					$message.info('等待题目页面加载...');
-					// 等 iframe 内题目区域渲染；waitFor 超时现在会抛异常，这里吞掉并视为加载失败，跳过自动答题
-					const questionRoot = await waitForElement(
-						() =>
-							iframe.contentDocument ? $qs(iframe.contentDocument, selectors[taskType].questionContainer) : undefined,
-						{ timeout_seconds: 20, check_period_ms: 200 }
-					).catch(() => undefined);
+					// 等题目区域渲染；waitFor 超时现在会抛异常，这里吞掉并视为加载失败，跳过自动答题
+					const questionRoot = await waitForElement(() => $qs(doc, selectors[taskType].questionContainer), {
+						timeout_seconds: 20,
+						check_period_ms: 200
+					}).catch(() => undefined);
 					if (!questionRoot) {
 						$msgwc.warn('题目页面加载超时，跳过自动答题。');
 						return;
@@ -272,30 +267,41 @@ export const YKTProject = Project.create({
 					await new Promise<void>((resolve) => {
 						commonWork({
 							mount_script: this,
-							workerProvider: (opts) => {
-								const doc = iframe.contentDocument!;
-								return createYktEmbeddedWorkLoop(
-									opts,
-									doc,
-									() => resolve(),
-									taskType,
-									() => iframe.isConnected && iframe.contentDocument === doc
-								);
-							}
+							workerProvider: (opts) =>
+								createYktEmbeddedWorkLoop(opts, doc, () => resolve(), taskType, isWorkContextAlive)
 						});
 					});
 					$message.success('答题完成。');
 				};
 
+				const runIframeWork = async (iframe: HTMLIFrameElement, taskType: YktTaskType) => {
+					if (!iframe.contentDocument) {
+						$msgwc.warn('任务点 iframe 无法访问（可能跨域），跳过自动答题。');
+						return;
+					}
+					const doc = iframe.contentDocument;
+					await runWorkInDocument(doc, taskType, () => iframe.isConnected && iframe.contentDocument === doc);
+				};
+
+				// 新版 AI 作业不使用 iframe；题目 root 会随切题重建，因此以稳定的任务容器判断上下文是否存活
+				const runMainDocumentWork = async (container: HTMLElement, taskType: YktTaskType) => {
+					await runWorkInDocument(document, taskType, () => container.isConnected);
+				};
+
 				const study = async () => {
 					try {
 						const wait_cfg = { timeout_seconds: 10 };
-						let article, video, forum, exerciseIframe, selfTestIframe;
+						let article, video, forum, directExercise, exerciseIframe, selfTestIframe;
 						await Promise.race([
 							waitForElement('.detail-container .lms-graph-article', wait_cfg).then((j) => (article = j)),
 							waitForElement('.detail-container video', wait_cfg).then((j) => (video = j)),
 							waitForElement('.detail-container .lms-graph-forum', wait_cfg).then((j) => (forum = j)),
-							// 作业任务点（iframe-exercise）
+							// 新版作业任务点：题目直接渲染在主文档，返回稳定容器供切题期间判断上下文存活
+							waitForElement(() => {
+								const container = $qs<HTMLElement>('.detail-container .lms-graph-exercise');
+								return container?.querySelector(selectors.work.questionContainer) ? container : undefined;
+							}, wait_cfg).then((j) => (directExercise = j)),
+							// 旧版作业任务点（iframe-exercise）
 							waitForElement('.detail-container iframe#iframeExerciseId', wait_cfg).then((j) => (exerciseIframe = j)),
 							// 自测任务点（iframe-self-test，界面与作业相似但 DOM 结构为考试组件体系）
 							waitForElement('.detail-container iframe#iframeSelfTestId', wait_cfg).then((j) => (selfTestIframe = j))
@@ -328,8 +334,17 @@ export const YKTProject = Project.create({
 							await autoCommentYktForum(forum, this.cfg.discussMode);
 							$msgwc.success('自动讨论完成');
 							await $.sleep(3000);
+						} else if (directExercise && !exerciseIframe && !selfTestIframe) {
+							// 新版作业任务点：主文档与 iframe 版共用同一套答题循环
+							if (this.cfg.problemWork) {
+								$msgwc.info('即将开始作业答题：' + getJobName());
+								await runMainDocumentWork(directExercise, 'work');
+							} else {
+								$msgwc.info('作业自动答题已关闭，即将跳过');
+							}
+							await $.sleep(3000);
 						} else if (exerciseIframe) {
-							// 作业任务点：题目在 iframe（#iframeExerciseId -> /v2/web/iframe-exercise）内
+							// 旧版作业任务点：题目在 iframe（#iframeExerciseId -> /v2/web/iframe-exercise）内
 							if (this.cfg.problemWork) {
 								$msgwc.info('即将开始作业答题：' + getJobName());
 								await runIframeWork(exerciseIframe, 'work');
