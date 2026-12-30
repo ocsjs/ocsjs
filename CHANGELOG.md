@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.12.1](https://github.com/ocsjs/ocsjs/compare/5.12.0...5.12.1) (2026-12-30)
+
+
+### ⚡ 优化改进
+
+* **scripts:** 增加软件辅助提示模式 ([560a68f](https://github.com/ocsjs/ocsjs/commit/560a68fd07e70a31362da2c05a4c075f4f7b4c0f))
+* **yuketang:** 优化练习题模式软件辅助答题 ([7086cb5](https://github.com/ocsjs/ocsjs/commit/7086cb5fea62e1831a225d037a106bb2289f1c21))
+* 适配雨课堂练习题作业模式（无iframe情况下的作业） ([c4e92e0](https://github.com/ocsjs/ocsjs/commit/c4e92e0f39d00b5e9763acee08741d51661dad93))
+
 ## [5.12.0](https://github.com/ocsjs/ocsjs/compare/5.11.2...5.12.0) (2026-12-30)
 
 
