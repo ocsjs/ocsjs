@@ -553,6 +553,7 @@ export function extractTextWithImages(
 		}
 		if (node.nodeType !== Node.ELEMENT_NODE) return;
 		const el = node as HTMLElement;
+		if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.tagName === 'NOSCRIPT') return;
 		if (el.tagName === 'IMG') {
 			const img = el as HTMLImageElement;
 			if (opts?.imgFilter && !opts.imgFilter(img)) return;
