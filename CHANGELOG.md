@@ -1,5 +1,36 @@
 # Changelog
 
+## [5.12.0](https://github.com/ocsjs/ocsjs/compare/5.11.2...5.12.0) (2026-12-30)
+
+
+### ✨ 新功能
+
+* 适配智慧职教AI课程视频弹窗题目 ([8b35003](https://github.com/ocsjs/ocsjs/commit/8b350035a10869ba59003c30db427a962821cd45))
+
+
+### 🐛 问题修复
+
+* **cx:** 修复超星不同宽度布局的连线题无法正常识别的问题 ([6830f1f](https://github.com/ocsjs/ocsjs/commit/6830f1f9c8feadf27a0722040d1782c1ede972d0))
+* **cx:** 加固超星非整卷预览题型隐藏域筛选并统一题型解析 ([40a6eca](https://github.com/ocsjs/ocsjs/commit/40a6eca7b1502bf695f6dbb61a5c8075c7106f5e))
+* **cx:** 统一非预览模式题型隐藏域筛选并跳过 detached 脚本/样式节点 ([#460](https://github.com/ocsjs/ocsjs/issues/460)) ([3f54fec](https://github.com/ocsjs/ocsjs/commit/3f54fec7db7425796cfe5f2cabd77a0fbbae3642))
+* **cx:** 适配超星不同宽度布局的连线题 ([5531fd3](https://github.com/ocsjs/ocsjs/commit/5531fd3b72e5fdae86aca3a70c1aa73355ce6cf6))
+* 修复超星随堂练习无法填空的问题 ([ef3c04a](https://github.com/ocsjs/ocsjs/commit/ef3c04a5df915818e02716079868925297c3f627))
+
+
+### ⚡ 优化改进
+
+* **cx:** 增加视频加载失败自动刷新重试并适配新版错误弹窗 ([6ab50d9](https://github.com/ocsjs/ocsjs/commit/6ab50d9f5017c93bf6101ec7766c4af375f3b97b))
+* 优化新版本检测弹窗样式 ([4dd3698](https://github.com/ocsjs/ocsjs/commit/4dd36982e37ba57075a2839aefa9c541f7c0ddac))
+* 优化智慧职教AI课程运行流程、移除强制展开章节的功能 ([94e7a51](https://github.com/ocsjs/ocsjs/commit/94e7a515175d9d710abe31e29526faea252e62fe))
+* 修复智慧职教考试题目额外多余数据、优化选项多余数据 ([4e80c2d](https://github.com/ocsjs/ocsjs/commit/4e80c2d9377d518f1bcd0f3df90c9b4f2afed43d))
+* 增加超星作业过期提示 ([12ae32b](https://github.com/ocsjs/ocsjs/commit/12ae32b6fbf52bdd3aa70555435a00a9b8aa2d73))
+* 适配新版中国大学MOOC填空题 ([ed20640](https://github.com/ocsjs/ocsjs/commit/ed20640f552f8f24834886c6409a5f221a2eff7b))
+
+
+### ♻️ 代码重构
+
+* **cx:** 拆分整卷预览与单页逐题答题器 ([55b2505](https://github.com/ocsjs/ocsjs/commit/55b250520cd606c09beec5c350c0a58898996f77))
+
 ## [5.11.2](https://github.com/ocsjs/ocsjs/compare/5.11.1...5.11.2) (2026-12-28)
 
 
