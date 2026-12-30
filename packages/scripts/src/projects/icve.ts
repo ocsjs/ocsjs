@@ -617,13 +617,13 @@ export const IcveMoocProject = Project.create({
 					next.click();
 				};
 
-				const getNext = async () => {
+				const getNext = async (): Promise<HTMLElement | undefined> => {
 					const list = $qsa('.panelList .node');
 					const current_index = list.findIndex((e) => e.classList.contains('active'));
 					const next = list.find((el, index) => {
 						return (
 							index > current_index &&
-							['考试', '作业'].includes(el.querySelector('.label')?.textContent.trim() || '') === false &&
+							['考试', '作业'].includes(el.querySelector('.label')?.textContent?.trim() || '') === false &&
 							(this.cfg.restudy || el.querySelector('i.wc') === null)
 						);
 					});
