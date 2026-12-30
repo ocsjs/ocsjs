@@ -11,7 +11,8 @@ import {
 	SearchInformation,
 	getOrderByChar,
 	WorkContext,
-	PrecomputedElements
+	PrecomputedElements,
+	WorkOptions
 } from '@ocsjs/core';
 import { crackFont, collectChars, decryptElements, extractFontFromStyle, loadRefTable } from '../utils/font-decrypt';
 import { $modal, h, $store, MessageElement, Project, Script, $qs, $gm, $qsa, $ui, cors, $message } from 'easy-us';
@@ -522,7 +523,7 @@ export const CXProject = Project.create({
 				const isExam = [/\/exam\/preview/].some((reg) => reg.test(location.pathname));
 				commonWork({
 					mount_script: this,
-					workerProvider: (opts) => workOrExam(isExam ? 'exam' : 'work', { ...opts, preview_mode: true })
+					workerProvider: (opts) => workOrExamInPreviewMode(isExam ? 'exam' : 'work', opts)
 				});
 			}
 		}),
@@ -723,7 +724,6 @@ export const CXProject = Project.create({
 						]),
 						duration: 0
 					});
-					const isExam = /\/exam\/test/.test(location.href);
 					const workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
 					BackgroundProject.scripts.render.methods.pin(this);
 					// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
@@ -732,7 +732,7 @@ export const CXProject = Project.create({
 						mount_script: this,
 						// 因为超星是每个题目一个页面，这里加快开始速度，避免等待，默认5秒，这里加快为默认3秒间隔
 						start_delay_seconds: workOptions.period,
-						workerProvider: (opts) => workOrExam(isExam ? 'exam' : 'work', { ...opts, preview_mode: false, thread: 1 })
+						workerProvider: (opts) => examSinglePage({ ...opts, thread: 1 })
 					});
 					return;
 				}
@@ -1264,30 +1264,9 @@ function formatCompletionAnswer(answer: string): string {
 	return sign + numerator + '/' + denominator;
 }
 
-function workOrExam(
-	type: 'work' | 'exam' = 'work',
-	{
-		answererWrappers,
-		period,
-		thread,
-		redundanceWordsText,
-		answerSeparators,
-		preview_mode
-	}: CommonWorkOptions & {
-		// 整卷预览模式
-		preview_mode: boolean;
-	}
-) {
-	$message.info(`开始${type === 'work' ? '作业' : '考试'}`);
-
-	if (preview_mode) {
-		CommonProject.scripts.workResults.methods.init({
-			questionPositionSyncHandlerType: 'cx'
-		});
-	}
-
+function createWorkOrExamTitleTransform(redundanceWordsText: string) {
 	// 处理作业和考试题目的方法
-	const workOrExamQuestionTitleTransform = (titles: (HTMLElement | null)[]): { text: string; images: string[] } => {
+	const titleTransform = (titles: (HTMLElement | null)[]): { text: string; images: string[] } => {
 		// 是否为多个小题的题目
 		const is_multiple_question = titles.length > 1;
 		const images: string[] = [];
@@ -1322,9 +1301,15 @@ function workOrExam(
 		);
 		return { text, images };
 	};
-	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-	const workOrExamQuestionTitleText = (titles: (HTMLElement | null)[]) => workOrExamQuestionTitleTransform(titles).text;
 
+	return {
+		titleTransform,
+		/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
+		titleText: (titles: (HTMLElement | null)[]) => titleTransform(titles).text
+	};
+}
+
+export function collectWorkOrExamElements(type: 'work' | 'exam', previewMode: boolean) {
 	const elements: PrecomputedElements<any>[] = [];
 
 	$qsa('.questionLi').forEach((root) => {
@@ -1333,7 +1318,7 @@ function workOrExam(
 		const questionType =
 			(matchedTypeInput ? getQuestionType(parseInt(matchedTypeInput.value)) : undefined) || 'unknown';
 
-		const titles = getWorkOrExamTitles(root, preview_mode);
+		const titles = getWorkOrExamTitles(root, previewMode);
 
 		if (questionType === 'reader') {
 			const readingItems = $qsa(root, '[class*=readingItem]');
@@ -1381,17 +1366,26 @@ function workOrExam(
 		}
 	});
 
+	return elements;
+}
+
+function createWorkOrExamWorker(
+	{ answererWrappers, period, thread, answerSeparators }: CommonWorkOptions,
+	elements: PrecomputedElements<any>[],
+	titleTransform: (titles: (HTMLElement | null)[]) => { text: string; images: string[] },
+	resultHandlers: Pick<WorkOptions<any>, 'onQuestionDetected' | 'onResultsInit' | 'onResultsUpdate'>
+) {
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		elements: elements,
+		elements,
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
 			titleTransform: (elements, ctx) => {
 				if (elements.titles) {
-					return workOrExamQuestionTitleTransform(elements.titles);
+					return titleTransform(elements.titles);
 				}
 				return '';
 			},
@@ -1482,75 +1476,87 @@ function workOrExam(
 
 			return { finish: false };
 		},
+		...resultHandlers
+	});
 
-		/** 检测到题目（非预览模式：在结果面板提前占位"等待搜索中"，预览模式整卷逐项更新无需占位） */
-		onQuestionDetected(current) {
-			if (preview_mode) {
-				return;
-			}
-			updateDynamicResult(current, workOrExamQuestionTitleText);
-		},
+	return worker;
+}
 
+function workOrExamInPreviewMode(type: 'work' | 'exam' = 'work', opts: CommonWorkOptions) {
+	$message.info(`开始${type === 'work' ? '作业' : '考试'}`);
+	CommonProject.scripts.workResults.methods.init({
+		questionPositionSyncHandlerType: 'cx'
+	});
+
+	const { titleTransform, titleText } = createWorkOrExamTitleTransform(opts.redundanceWordsText);
+	const worker = createWorkOrExamWorker(opts, collectWorkOrExamElements(type, true), titleTransform, {
 		/** 元素准备完毕后回调（仅一次）：整卷模式填充全部题目，面板立即显示全部题目 */
 		async onResultsInit(_curr, _index, res) {
-			if (!preview_mode) {
-				return;
-			}
-			await CommonProject.scripts.workResults.methods.fillAll(
-				res.map((r, i) => simplifyWorkResult(r, workOrExamQuestionTitleText, i))
-			);
+			await CommonProject.scripts.workResults.methods.fillAll(res.map((r, i) => simplifyWorkResult(r, titleText, i)));
 		},
-
 		/** 完成答题后 */
-		async onResultsUpdate(current, index, res) {
-			// 非预览模式：逐题更新（等待搜索中→等待答题中→已答题/失败），想要清空只能手动清空
-			if (!preview_mode) {
-				updateDynamicResult(current, workOrExamQuestionTitleText);
-				return;
-			}
-
-			await CommonProject.scripts.workResults.methods.update(
-				index,
-				simplifyWorkResult(current, workOrExamQuestionTitleText, index)
-			);
+		async onResultsUpdate(current, index) {
+			await CommonProject.scripts.workResults.methods.update(index, simplifyWorkResult(current, titleText, index));
 		}
 	});
 
-	if (preview_mode) {
-		worker
-			.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
-			.then(() => {
-				$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
-				worker.emit('done');
-			})
-			.catch((err) => {
-				console.error(err);
-				$message.error('答题程序发生错误 : ' + err.message);
-			});
-	} else {
-		const getNextBtn = () => $qs('[onclick="getTheNextQuestion(1)"]');
-		let next = getNextBtn();
-
-		(async () => {
-			while (next && worker.isClose === false) {
-				// 逐题切换后新渲染的加密文字需增量解密（映射表已缓存，毫秒级）
-				await ensureCxFontDecrypted();
-				await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
-				$message.info({ content: '已完成，即将下一题', duration: 0 });
-				await $.sleep(3000);
-				next = getNextBtn();
-				next?.click();
-				await $.sleep(1000);
-			}
-
-			$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
-			worker.emit('done');
-			// 搜索完成后才会同步答案与题目的显示，防止题目错乱
-			CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = 'cx';
-		})();
-	}
-
+	runWorkOrExamInPreviewMode(worker);
 	return worker;
+}
+
+/** 单页逐题仅用于禁止整卷预览的考试，作业统一走 workOrExamInPreviewMode。 */
+function examSinglePage(opts: CommonWorkOptions) {
+	$message.info('开始考试');
+	const { titleTransform, titleText } = createWorkOrExamTitleTransform(opts.redundanceWordsText);
+	const worker = createWorkOrExamWorker(opts, collectWorkOrExamElements('exam', false), titleTransform, {
+		/** 检测到题目时在结果面板提前占位“等待搜索中” */
+		onQuestionDetected(current) {
+			updateDynamicResult(current, titleText);
+		},
+		/** 逐题更新（等待搜索中→等待答题中→已答题/失败），想要清空只能手动清空 */
+		onResultsUpdate(current) {
+			updateDynamicResult(current, titleText);
+		}
+	});
+
+	runExamSinglePage(worker);
+	return worker;
+}
+
+function runWorkOrExamInPreviewMode(worker: OCSWorker<any>) {
+	worker
+		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
+		.then(() => {
+			$message.info({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
+			worker.emit('done');
+		})
+		.catch((err) => {
+			console.error(err);
+			$message.error('答题程序发生错误 : ' + err.message);
+		});
+}
+
+function runExamSinglePage(worker: OCSWorker<any>) {
+	const getNextBtn = () => $qs('[onclick="getTheNextQuestion(1)"]');
+	let next = getNextBtn();
+
+	(async () => {
+		while (next && worker.isClose === false) {
+			// 逐题切换后新渲染的加密文字需增量解密（映射表已缓存，毫秒级）
+			await ensureCxFontDecrypted();
+			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
+			$message.info({ content: '已完成，即将下一题', duration: 0 });
+			await $.sleep(3000);
+			next = getNextBtn();
+			next?.click();
+			await $.sleep(1000);
+		}
+
+		$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
+		worker.emit('done');
+		// 搜索完成后才会同步答案与题目的显示，防止题目错乱
+		CommonProject.scripts.workResults.cfg.questionPositionSyncHandlerType = 'cx';
+	})();
 }
 
 /**
