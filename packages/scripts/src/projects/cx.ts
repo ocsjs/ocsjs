@@ -1328,10 +1328,7 @@ function workOrExam(
 	const elements: PrecomputedElements<any>[] = [];
 
 	$qsa('.questionLi').forEach((root) => {
-		const questionTypeInput = $qsa<HTMLInputElement>(
-			root,
-			type === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]'
-		);
+		const questionTypeInput = getCxQuestionTypeInputs(root, type);
 		const matchedTypeInput = resolveCxQuestionTypeInput(questionTypeInput);
 		const questionType =
 			(matchedTypeInput ? getQuestionType(parseInt(matchedTypeInput.value)) : undefined) || 'unknown';
@@ -1399,8 +1396,7 @@ function workOrExam(
 				return '';
 			},
 			optionsTransform: (elements, ctx) => {
-				const typeInput = resolveCxQuestionTypeInput(elements.type as HTMLInputElement[]);
-				const type = (typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined) || 'unknown';
+				const type = resolveCxElementQuestionType(elements) || 'unknown';
 				ctx.type = type as any;
 				if (type === 'completion') return '';
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
@@ -1418,8 +1414,7 @@ function workOrExam(
 			const { elements, searchInfos } = ctx;
 
 			// 在非预览模式下会出现多个干扰项 type，这里提取正确的
-			const typeInput = resolveCxQuestionTypeInput(elements.type as HTMLInputElement[]);
-			const type = typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined;
+			const type = resolveCxElementQuestionType(elements);
 			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
 				const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
 				return await resolver(searchInfos, elements.options as HTMLElement[], async (type, answer, option) => {
@@ -3077,8 +3072,9 @@ const JobRunner = {
 
 		$qsa(frameWindow!.document, '.TiMu').forEach((root) => {
 			const title = $qs(root, '.Zy_TItle .clearfix');
-			const type =
-				getQuestionType(parseInt($qs<HTMLInputElement>(root, 'input[id^="answertype"]')?.value || '0')) || 'unknown';
+			const typeInputs = $qsa<HTMLInputElement>(root, 'input[id^="answertype"]');
+			const matchedTypeInput = resolveCxQuestionTypeInput(typeInputs);
+			const type = (matchedTypeInput ? getQuestionType(parseInt(matchedTypeInput.value)) : undefined) || 'unknown';
 
 			const completion_selectors: string[] = [];
 			if ($qs(root, '.blankItemDiv')) {
@@ -3106,8 +3102,6 @@ const JobRunner = {
 				});
 			} else {
 				const options = $qsa(root, ['ul li .after', ...completion_selectors, 'ul li label:not(.before)'].join(', '));
-
-				const typeInputs = $qsa<HTMLInputElement>(root, 'input[id^="answertype"]');
 
 				elements.push({
 					root, // 该题根元素，替代 WorkOptions.root
@@ -3148,8 +3142,7 @@ const JobRunner = {
 			answerer: createCommonAnswerer({
 				titleTransform: (elements, ctx) => chapterTestTaskQuestionTitleTransform(elements.titles),
 				optionsTransform: (elements, ctx) => {
-					const typeInput = elements.type[0] as HTMLInputElement;
-					const type = (typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined) || 'unknown';
+					const type = resolveCxElementQuestionType(elements) || 'unknown';
 					ctx.type = type as any;
 					if (type === 'completion') return '';
 					const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
@@ -3165,8 +3158,7 @@ const JobRunner = {
 
 			work: async (ctx) => {
 				const { elements, searchInfos } = ctx;
-				const typeInput = elements.type[0] as HTMLInputElement;
-				const type = typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined;
+				const type = resolveCxElementQuestionType(elements);
 
 				if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
 					const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
@@ -3303,8 +3295,7 @@ const JobRunner = {
 				if (curr.result?.finish === false && curr.resolved === true) {
 					const options = curr.ctx?.elements?.options || [];
 
-					const typeInput = curr.ctx?.elements?.type[0] as HTMLInputElement | undefined;
-					const type = typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined;
+					const type = resolveCxElementQuestionType(curr.ctx?.elements);
 
 					const commonSetting = CommonProject.scripts.settings.cfg;
 
@@ -3344,8 +3335,7 @@ const JobRunner = {
 				}
 			},
 			onElementSearched(elements) {
-				const typeInput = elements.type[0] as HTMLInputElement;
-				const type = typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined;
+				const type = resolveCxElementQuestionType(elements);
 
 				/** 判断题转换成文字，以便于答题程序判断 */
 				if (type === 'judgement') {
@@ -3463,6 +3453,11 @@ const JobRunner = {
 	}
 };
 
+/** 按超星题目页面模式读取题型隐藏域候选列表（与 workOrExam 的选择器保持一致） */
+export function getCxQuestionTypeInputs(root: HTMLElement, mode: 'work' | 'exam'): HTMLInputElement[] {
+	return $qsa<HTMLInputElement>(root, mode === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]');
+}
+
 /**
  * 从超星题型隐藏域列表中选取真实题型 input。
  * 非预览模式下页面可能存在多个干扰项（如 name="type"），
@@ -3476,13 +3471,21 @@ export function resolveCxQuestionTypeInput(
 		inputs.find((t) => {
 			if (!t) return false;
 			return (
-				/answertype\d+|type\d+/.test(t.getAttribute('name') || '') ||
-				/answertype\d+|type\d+/.test(t.getAttribute('id') || '')
+				/^(?:answertype|type)\d+$/.test(t.getAttribute('name') || '') ||
+				/^(?:answertype|type)\d+$/.test(t.getAttribute('id') || '')
 			);
 		}) ||
 		inputs[0] ||
 		undefined
 	);
+}
+
+/** 从预计算元素中解析超星题型（workOrExam 与 chapterTestTask 共用） */
+export function resolveCxElementQuestionType(
+	elements?: Record<string, any> | null
+): ReturnType<typeof getQuestionType> {
+	const typeInput = resolveCxQuestionTypeInput(elements?.type as HTMLInputElement[] | undefined);
+	return typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined;
 }
 
 /**
@@ -3503,7 +3506,7 @@ export function resolveCxQuestionTypeInput(
  * 15 阅读理解
  * 20 共用选项题
  */
-function getQuestionType(
+export function getQuestionType(
 	val: number
 ):
 	| 'single'

@@ -2,7 +2,12 @@
  * 超星非预览模式题型隐藏域筛选与 detached 节点 script/style 过滤测试
  * 运行: npx tsx --import ./tests/setup-browser-env.ts tests/cx-non-preview-type.test.ts
  */
-import { resolveCxQuestionTypeInput } from '../packages/scripts/src/projects/cx';
+import {
+	getCxQuestionTypeInputs,
+	getQuestionType,
+	resolveCxElementQuestionType,
+	resolveCxQuestionTypeInput
+} from '../packages/scripts/src/projects/cx';
 import { extractTextWithImages } from '../packages/scripts/src/utils/work';
 
 let passed = 0;
@@ -25,26 +30,19 @@ function makeQuestion(html: string): HTMLElement {
 	return div;
 }
 
-const codeToType: Record<number, string | undefined> = {
-	0: 'single',
-	1: 'multiple',
-	2: 'completion',
-	3: 'judgement',
-	4: 'completion',
-	5: 'completion',
-	6: 'completion',
-	7: 'completion',
-	8: 'completion',
-	9: 'completion',
-	10: 'completion'
-};
+/** 从 .codebuddy/超星非整卷预览.html 裁剪的真实非整卷预览题目结构（隐藏域顺序与干扰项保持原样） */
+const REAL_NON_PREVIEW_QUESTION_HTML =
+	'<input type="hidden" id="type" name="type" value="0">' +
+	'<input type="hidden" name="questionId" value="889719377">' +
+	'<input type="hidden" name="type889719377" value="1">' +
+	'<input type="hidden" id="typeName889719377" name="typeName889719377" value="多选题">' +
+	'<div class="answerBg"><div class="answer_p">选项一</div></div>' +
+	'<div class="answerBg"><div class="answer_p">选项二</div></div>';
 
 function resolveOptions(root: HTMLElement, mode: 'work' | 'exam') {
-	const inputs = Array.from(
-		root.querySelectorAll<HTMLInputElement>(mode === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]')
-	);
+	const inputs = getCxQuestionTypeInputs(root, mode);
 	const matched = resolveCxQuestionTypeInput(inputs);
-	const type = (matched ? codeToType[parseInt(matched.value)] : undefined) || 'unknown';
+	const type = getQuestionType(parseInt(matched?.value || 'NaN')) || 'unknown';
 	if (type === 'completion') return { matched, type, options: '' };
 	const optEls = Array.from(root.querySelectorAll<HTMLElement>('.answerBg .answer_p, .textDIV, .eidtDiv'));
 	const options = optEls.map((o) => extractTextWithImages(o).text).join('\n');
@@ -124,6 +122,42 @@ console.log('== preview & edge cases ==');
 		JSON.stringify({ type: res.type, options: res.options })
 	);
 	assert('空数组返回 undefined', resolveCxQuestionTypeInput([]) === undefined);
+}
+
+console.log('== real non-preview DOM decoys ==');
+{
+	const realRoot = makeQuestion(REAL_NON_PREVIEW_QUESTION_HTML);
+	const inputs = getCxQuestionTypeInputs(realRoot, 'exam');
+	const matched = resolveCxQuestionTypeInput(inputs);
+	assert(
+		'真实非整卷预览 DOM：命中 type889719377 而非 type/typeName889719377',
+		matched?.getAttribute('name') === 'type889719377' && parseInt(matched.value) === 1,
+		JSON.stringify({ name: matched?.getAttribute('name'), value: matched?.value })
+	);
+	const res = resolveOptions(realRoot, 'exam');
+	assert(
+		'真实非整卷预览 DOM：正确识别为 multiple 并保留选项',
+		res.matched?.getAttribute('name') === 'type889719377' &&
+			res.type === 'multiple' &&
+			res.options === '选项一\n选项二',
+		JSON.stringify(res)
+	);
+
+	const makeInput = (name: string) => {
+		const input = document.createElement('input');
+		input.setAttribute('name', name);
+		return input;
+	};
+	const decoyOnly = resolveCxQuestionTypeInput([makeInput('subtype12'), makeInput('typeName889719377')]);
+	assert(
+		'锚定正则不误匹配 subtype12 / typeName889719377，回退首项',
+		decoyOnly?.getAttribute('name') === 'subtype12',
+		JSON.stringify({ name: decoyOnly?.getAttribute('name') })
+	);
+	assert(
+		'resolveCxElementQuestionType 对预计算 elements 同样命中真实题型',
+		resolveCxElementQuestionType({ type: inputs }) === 'multiple'
+	);
 }
 
 console.log('== extractTextWithImages detached script/style/noscript ==');
