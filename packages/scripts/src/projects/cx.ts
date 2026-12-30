@@ -1332,8 +1332,9 @@ function workOrExam(
 			root,
 			type === 'exam' ? 'input[name^="type"]' : 'input[id^="answertype"]'
 		);
+		const matchedTypeInput = resolveCxQuestionTypeInput(questionTypeInput);
 		const questionType =
-			(questionTypeInput ? getQuestionType(parseInt(questionTypeInput[0].value)) : undefined) || 'unknown';
+			(matchedTypeInput ? getQuestionType(parseInt(matchedTypeInput.value)) : undefined) || 'unknown';
 
 		const titles = getWorkOrExamTitles(root, preview_mode);
 
@@ -1398,7 +1399,7 @@ function workOrExam(
 				return '';
 			},
 			optionsTransform: (elements, ctx) => {
-				const typeInput = elements.type?.[0] as HTMLInputElement;
+				const typeInput = resolveCxQuestionTypeInput(elements.type as HTMLInputElement[]);
 				const type = (typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined) || 'unknown';
 				ctx.type = type as any;
 				if (type === 'completion') return '';
@@ -1417,14 +1418,8 @@ function workOrExam(
 			const { elements, searchInfos } = ctx;
 
 			// 在非预览模式下会出现多个干扰项 type，这里提取正确的
-
-			const type = getQuestionType(
-				parseInt(
-					elements.type
-						.find((t) => t.getAttribute('name')?.match(/answertype\d+/) || t.getAttribute('name')?.match(/type\d+/))
-						?.getAttribute('value') || '-1'
-				)
-			);
+			const typeInput = resolveCxQuestionTypeInput(elements.type as HTMLInputElement[]);
+			const type = typeInput ? getQuestionType(parseInt(typeInput.value)) : undefined;
 			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
 				const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
 				return await resolver(searchInfos, elements.options as HTMLElement[], async (type, answer, option) => {
@@ -3467,6 +3462,28 @@ const JobRunner = {
 		await $.sleep(3000);
 	}
 };
+
+/**
+ * 从超星题型隐藏域列表中选取真实题型 input。
+ * 非预览模式下页面可能存在多个干扰项（如 name="type"），
+ * 优先匹配 name 或 id 符合 answertype<数字> / type<数字> 的节点，无匹配时回退首项。
+ */
+export function resolveCxQuestionTypeInput(
+	inputs?: (HTMLInputElement | null | undefined)[]
+): HTMLInputElement | undefined {
+	if (!inputs?.length) return undefined;
+	return (
+		inputs.find((t) => {
+			if (!t) return false;
+			return (
+				/answertype\d+|type\d+/.test(t.getAttribute('name') || '') ||
+				/answertype\d+|type\d+/.test(t.getAttribute('id') || '')
+			);
+		}) ||
+		inputs[0] ||
+		undefined
+	);
+}
 
 /**
  * cx 题目类型 ：
