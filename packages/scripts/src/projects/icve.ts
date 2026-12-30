@@ -13,7 +13,7 @@ import { createSteps } from '../utils/ui';
 import { CommonProject } from './common';
 
 import { $console, BackgroundProject } from './background';
-import { waitForElement, waitForMedia } from '../utils/study';
+import { waitFor, waitForElement, waitForMedia } from '../utils/study';
 
 const state = {
 	study: {
@@ -469,14 +469,6 @@ export const IcveMoocProject = Project.create({
 					]),
 					defaultValue: '1'
 				},
-				autoOpenAllChapter: {
-					label: '自动打开全部章节',
-					attrs: {
-						title: '如果没有打开全部章节，那么当任务点达到当前章节最后一个时将无法跳转到其他章节列表！',
-						type: 'checkbox'
-					},
-					defaultValue: true
-				},
 				restudy
 			},
 			// historychange 不知道为什么会触发很多次在 kcnr 课程页面，这里直接 reload，让脚本加载 oncomplete 函数
@@ -484,12 +476,10 @@ export const IcveMoocProject = Project.create({
 				if (type !== 'replaced') {
 					return;
 				}
-				if (location.href.includes('kcnr')) {
-					location.reload();
-				}
+				this.oncomplete?.();
 			},
 			async oncomplete(type) {
-				if (document.location.href.includes('ai.icve.com.cn/app/my-excellent-home')) {
+				if (document.location.href.includes('excellent-study') === false) {
 					return $message.info('点击任意课程开始自动学习');
 				}
 
@@ -549,79 +539,33 @@ export const IcveMoocProject = Project.create({
 				await waitForLoad();
 				await $.sleep(3000);
 
-				$msgwc.info('即将打开全部章节列表，请稍等');
-				// 打开全部章节列表
-				const openAllChapter = async () => {
-					const model = $modal.simple({
-						maskCloseable: false,
-						footer: undefined,
-						content: '正在展开全部章节列表，请耐心等待不要操作...'
-					});
-
-					// 选择未展开的章节
-					const not_scrolled_titles = $qsa('.one-title').filter((el) => !el.querySelector('.zhankai'));
-					const waitForChapterOpen = (title: HTMLElement) => {
-						return new Promise<void>((resolve) => {
-							let stop = false;
-							const check = () => {
-								const parent = title.parentElement?.parentElement;
-								const content = parent?.querySelector<HTMLElement>('.panel-content');
-								if (content?.style.display !== 'none' && (content?.querySelectorAll('.node').length || 0) > 0) {
-									resolve();
-								} else {
-									!stop && setTimeout(check, 100);
-								}
-							};
-							check();
-							// 超时
-							setTimeout(() => {
-								stop = true;
-								resolve();
-							}, 10 * 1000);
-						});
-					};
-					for (const nst of not_scrolled_titles) {
-						try {
-							nst.querySelector<HTMLElement>('.jiantou')?.click();
-							nst.focus();
-							nst.scrollIntoView({ behavior: 'smooth', block: 'center' });
-							await waitForChapterOpen(nst);
-							await $.sleep(1000);
-						} catch (e) {
-							$console.error('打开章节失败', e);
-						}
-					}
-
-					model?.remove();
-				};
-
-				if (this.cfg.autoOpenAllChapter) await openAllChapter();
-
 				let study_id = '';
 
+				const applyAutoStudy = () => {
+					study((study_id = Math.random().toString(36).substr(2, 9)));
+				};
+
+				// 点击后自动学习
 				$qsa('.node').forEach((el) => {
-					el.addEventListener('click', () => {
-						study((study_id = Math.random().toString(36).substr(2, 9)));
-					});
+					el.addEventListener('click', applyAutoStudy);
 				});
 
 				const study = async (id: string) => {
-					$msgwc.info('即将开始学习：' + (($qs('.contentBox') as any)?.__vue__.nrdata.name || '未知任务点'));
 					await $.sleep(3000);
+					if (id !== study_id) return;
 
 					await (async () => {
 						const active = $qs('.panelList .node.active');
-						active?.focus();
-						active?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
 						if (active?.querySelector('i.wc') && !this.cfg.restudy) {
 							return $msgwc.info('当前任务已完成，即将跳过');
 						}
 
+						$msgwc.info('即将开始学习：' + (($qs('.contentBox') as any)?.__vue__.nrdata.name || '未知任务点'));
+
 						const vue = ($qs('.FilePreview') as any)?.__vue__;
 						const img = $qs('.ql-editor');
-						const work = $qs('.shiti');
-						if (work) {
+						const isWork = ['作业', '考试'].includes($qs('.contentBox h4')?.innerText || '');
+						if (isWork) {
 							// 做作业
 							return $msgwc.warn('检测到当前为作业任务，请完成课程后手动进入自动答题。');
 						} else if (img) {
@@ -629,7 +573,7 @@ export const IcveMoocProject = Project.create({
 							return $msgwc.warn('检测到当前为图片任务，即将跳过');
 						} else {
 							if (!vue) {
-								return $message.error({ content: '获取课程数据失败，或者未知任务点，即将跳过' });
+								return $msgwc.error({ content: '获取课程数据失败，或者未知任务点，即将跳过' });
 							}
 
 							const watchOffice = async () => {
@@ -656,22 +600,71 @@ export const IcveMoocProject = Project.create({
 					})();
 					if (id !== study_id) return;
 
-					const next = getNext();
+					const msg = $msgwc.info({ content: '正在寻找下一个任务，作业/考试请完成视频后手动进入。', duration: 0 });
+					const next = await getNext();
 					if (!next) {
-						return $msgwc.warn('没有找到下一章节！');
+						const content = '任务点已全部完成！作业/考试请手动进入后会自动运行。';
+						$msgwc.success({ content, duration: 0 });
+						CommonProject.scripts.settings.methods.notificationBySetting(content, {
+							duration: 0,
+							extraTitle: '智慧职教'
+						});
+						return;
 					}
-					$msgwc.info('即将进入下一章节');
+					msg?.remove();
 					await $.sleep(3000);
 					if (id !== study_id) return;
 					next.click();
 				};
 
-				const getNext = () => {
+				const getNext = async () => {
 					const list = $qsa('.panelList .node');
 					const current_index = list.findIndex((e) => e.classList.contains('active'));
-					return list.find((el, index) => {
-						return index > current_index && (this.cfg.restudy || el.querySelector('i.wc') === null);
+					const next = list.find((el, index) => {
+						return (
+							index > current_index &&
+							['考试', '作业'].includes(el.querySelector('.label')?.textContent.trim() || '') === false &&
+							(this.cfg.restudy || el.querySelector('i.wc') === null)
+						);
 					});
+
+					if (!next) {
+						const not_scrolled_item = $qsa('.one-title').filter((el) => !el.querySelector('.zhankai'));
+						const item = not_scrolled_item.at(0);
+						if (!item) {
+							// 无任务点
+							return;
+						}
+						// 寻找未打开的章节
+						try {
+							item.querySelector<HTMLElement>('.jiantou')?.click();
+							item.focus();
+							item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+							// 等待加载
+							const parent = await waitFor(() => {
+								const parent = item.parentElement?.parentElement;
+								const content = parent?.querySelector<HTMLElement>('.panel-content');
+								if (content?.style.display !== 'none' && (content?.querySelectorAll('.node').length || 0) > 0) {
+									return parent;
+								}
+							});
+							if (!parent) return;
+
+							// 点击后自动学习
+							$qsa(parent, '.node').forEach((el) => {
+								el.addEventListener('click', applyAutoStudy);
+							});
+
+							await $.sleep(1000);
+						} catch (e) {
+							$console.error('打开章节失败', e);
+						}
+
+						// 继续寻找
+						return await getNext();
+					}
+
+					return next;
 				};
 
 				study(study_id);
