@@ -1335,30 +1335,7 @@ function workOrExam(
 		const questionType =
 			(questionTypeInput ? getQuestionType(parseInt(questionTypeInput[0].value)) : undefined) || 'unknown';
 
-		let titles: HTMLElement[] = [];
-
-		if (preview_mode) {
-			titles = $qsa(
-				root,
-				[
-					':scope > h3',
-					`:scope > div:not(${[
-						'.stem_answer',
-						'.mark_answer',
-						// 排除阅读理解选项区域
-						'.readComprehensionQues',
-						// 排除完形填空选项区域，下方手动并入
-						'.clozeTextQues'
-					].join(', ')})`,
-					':scope > p',
-					'.line_wid_half.fl,.line_wid_half.fr'
-				].join(',')
-			).filter((e) => !!e.textContent?.trim());
-		} else {
-			titles = $qsa(root, ['.splitS-left .mark_name', '.line_wid_half.fl,.line_wid_half.fr'].join(',')).filter(
-				(e) => !!e.textContent?.trim()
-			);
-		}
+		const titles = getWorkOrExamTitles(root, preview_mode);
 
 		if (questionType === 'reader') {
 			const readingItems = $qsa(root, '[class*=readingItem]');
@@ -1480,7 +1457,7 @@ function workOrExam(
 				const lineAnswerInput = $qsa(ctx.root, '.line_answer input[name^=answer]');
 				const lineSelectBox = $qsa(ctx.root, '.line_answer_ct .selectBox ');
 				// 第二组（右侧列表）图片顺序对应字母 A、B、C...
-				const secondGroupImages = $qsa<HTMLImageElement>(ctx.root, '.line_wid_half.fr img').map((img) => img.src);
+				const secondGroupImages = getCxLineSecondGroupImages(ctx.root);
 				for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
 					let ans = answers;
 					if (ans.length === 1) {
@@ -3578,6 +3555,34 @@ export function resolveCxLineAnswer(
 
 	// 字母答案（`B`、`1-B` 去除前缀后）
 	return /^[A-Za-z]$/.test(body) ? body.toUpperCase() : undefined;
+}
+
+const CX_LINE_GROUP_SELECTOR = '[class*="line_wid_"].fl, [class*="line_wid_"].fr';
+const CX_LINE_SECOND_GROUP_IMAGE_SELECTOR = '[class*="line_wid_"].fr img';
+
+export function getWorkOrExamTitles(root: HTMLElement, previewMode: boolean): HTMLElement[] {
+	const selectors = previewMode
+		? [
+				':scope > h3',
+				`:scope > div:not(${[
+					'.stem_answer',
+					'.mark_answer',
+					// 排除阅读理解选项区域
+					'.readComprehensionQues',
+					// 排除完形填空选项区域，下方手动并入
+					'.clozeTextQues'
+				].join(', ')})`,
+				':scope > p',
+				CX_LINE_GROUP_SELECTOR
+		  ]
+		: ['.splitS-left .mark_name', CX_LINE_GROUP_SELECTOR];
+	return $qsa(root, selectors.join(',')).filter(
+		(e) => !!e.textContent?.trim() || (e.matches(CX_LINE_GROUP_SELECTOR) && !!e.querySelector('img'))
+	);
+}
+
+export function getCxLineSecondGroupImages(root: HTMLElement): string[] {
+	return $qsa<HTMLImageElement>(root, CX_LINE_SECOND_GROUP_IMAGE_SELECTOR).map((img) => img.src);
 }
 
 /**
