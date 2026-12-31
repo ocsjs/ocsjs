@@ -586,6 +586,7 @@ export const CommonProject = Project.create({
 						return [
 							[CXProject.scripts.studyDispatcher, CXProject.scripts.study],
 							CXProject.scripts.work,
+							CXProject.scripts.singlePageExam,
 							CXProject.scripts.autoRead,
 							CXProject.scripts.jfk,
 							ZHSProject.scripts['study-center'],

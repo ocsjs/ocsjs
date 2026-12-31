@@ -30,8 +30,15 @@ import {
 } from '../utils/work';
 import { $console, BackgroundProject } from './background';
 import { $msgwc, CommonWorkOptions, playMedia } from '../utils';
-import { createSteps, loadingSpinSvg, isPopupBlocked, retryOpenWindow, showPopupBlockedGuide } from '../utils/ui';
-import { waitForElement, waitForMedia } from '../utils/study';
+import {
+	createSteps,
+	loadingSpinSvg,
+	isPopupBlocked,
+	retryOpenWindow,
+	showPopupBlockedGuide,
+	createConfigResetBtn
+} from '../utils/ui';
+import { waitFor, waitForElement, waitForMedia } from '../utils/study';
 
 /**
  * 超星 font-cxsecret 解密用的参考特征表（FRB2 位打包格式，wght 350/400 字重特征）。
@@ -704,38 +711,61 @@ export const CXProject = Project.create({
 				}
 			}
 		}),
-		examRedirect: new Script({
-			name: '考试整卷预览脚本',
+		singlePageExam: new Script({
+			name: '✍️ 考试脚本',
 			hideInPanel: true,
 			matches: [
 				['新版考试页面', 'exam-ans/exam/test/reVersionTestStartNew'],
 				// 2023/9月 新增
 				['新版考试页面2', 'mooc-ans/exam/test/reVersionTestStartNew']
 			],
-			configs: { notes: workNotes },
+			configs: {
+				notes: workNotes,
+				jumpPeriod: {
+					label: '答题前后间隔（秒）',
+					attrs: {
+						type: 'number',
+						min: 1,
+						step: 1,
+						max: 60,
+						title: '答题完成前/后的等待时间，可控制答题速度，1即为最快。'
+					},
+					defaultValue: 3,
+					suffixSlot: (_, el) => createConfigResetBtn(el)
+				}
+			},
+			methods() {
+				return {
+					isSinglePageExamMode: () =>
+						$qs($gm.unsafeWindow.document, '.mark_info')?.textContent?.includes('不允许整卷预览')
+				};
+			},
+			onrender() {},
 			async oncomplete() {
-				if ($qs($gm.unsafeWindow.document, '.mark_info')?.textContent?.includes('不允许整卷预览')) {
-					$message.warn({
-						content: $ui.notes([
-							'由于当前考试禁止整卷预览，各题为独立新页面，只能一个个答题',
-							'在考完前禁止手动切换题目，否则会导致重复答题！',
-							'完成后或者开考前请手动删除搜索结果！',
-							'想加快速度请更改通用-全局设置-高级设置-搜题间隔，设置为 1-3 秒即可。'
-						]),
-						duration: 0
-					});
-					const workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
+				// 在此界面运行时才显示脚本操作界面
+				this.showPanel();
+
+				if (this.methods.isSinglePageExamMode()) {
+					this.setNotes(
+						$ui.notes([
+							['⚠️ 当前考试模式为单题逐页', '各题为独立页面，只能一个个答题'],
+							'⚠️ 在考完前禁止手动切换题目，否则会导致重复答题！',
+							['⚠️ 要重新答题请清空搜题结果，然后刷新界面。', '然后手动切换到第一题，即可重新答题']
+						]).outerHTML
+					);
 					BackgroundProject.scripts.render.methods.pin(this);
 					// 先等待字体解密完成，否则第一题会以密文搜题导致乱码
 					await ensureCxFontDecrypted();
 					commonWork({
 						mount_script: this,
 						// 因为超星是每个题目一个页面，这里加快开始速度，避免等待，默认5秒，这里加快为默认3秒间隔
-						start_delay_seconds: workOptions.period,
-						workerProvider: (opts) => examSinglePage({ ...opts, thread: 1 })
+						start_delay_seconds: this.cfg.jumpPeriod,
+						workerProvider: (opts) => examSinglePage({ ...opts, ...{ period: this.cfg.jumpPeriod }, thread: 1 })
 					});
 					return;
 				}
+
+				// 跳转到 work 脚本自动答题
 				$message.info({ content: '即将跳转到整卷预览页面进行考试。' });
 				setTimeout(() => {
 					// 没有 $gm.unsafeWindow.topreview 函数说明为人脸版本考试，人脸版本考试会附带两个 iframe，顶层是一个包含考试链接url的人脸嵌套界面。
@@ -1519,7 +1549,7 @@ function examSinglePage(opts: CommonWorkOptions) {
 		}
 	});
 
-	runExamSinglePage(worker);
+	runExamSinglePage(worker, opts.period);
 	return worker;
 }
 
@@ -1536,7 +1566,7 @@ function runWorkOrExamInPreviewMode(worker: OCSWorker<any>) {
 		});
 }
 
-function runExamSinglePage(worker: OCSWorker<any>) {
+function runExamSinglePage(worker: OCSWorker<any>, jump_period = 3) {
 	const getNextBtn = () => $qs('[onclick="getTheNextQuestion(1)"]');
 	let next = getNextBtn();
 
@@ -1545,11 +1575,13 @@ function runExamSinglePage(worker: OCSWorker<any>) {
 			// 逐题切换后新渲染的加密文字需增量解密（映射表已缓存，毫秒级）
 			await ensureCxFontDecrypted();
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
-			$message.info({ content: '已完成，即将下一题', duration: 0 });
-			await $.sleep(3000);
-			next = getNextBtn();
-			next?.click();
 			await $.sleep(1000);
+			await waitFor(() => !worker.isStop);
+			$message.info({ content: '已完成，即将下一题', duration: 0 });
+			await $.sleep(jump_period * 1000);
+			next = getNextBtn();
+			// 跳转到下一页了，后续上下文会直接销毁
+			next?.click();
 		}
 
 		$message.success({ content: '作业/考试完成，请自行检查后保存或提交。', duration: 0 });
