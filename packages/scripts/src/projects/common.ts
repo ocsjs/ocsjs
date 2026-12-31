@@ -781,14 +781,21 @@ export const CommonProject = Project.create({
 								: result.question
 								? data.findIndex((r: SimplifyWorkResult) => r.question === result.question)
 								: -1;
+						let nextResult = result;
 						if (index >= 0) {
-							data[index] = result;
+							const previous = data[index];
+							// 刷新/切题后，worker 在搜题阶段也会产生结果更新，但 finish 仅在答题器执行完毕后赋值。
+							// 新结果尚无作答结论时保留同题号的旧完成结果，避免搜索中状态把已完成覆盖为未完成。
+							const preserveFinished =
+								result.displayIndex !== undefined && previous.finish === true && result.finish === undefined;
+							nextResult = preserveFinished ? previous : result;
+							data[index] = nextResult;
 						} else {
 							data.push(result);
 						}
 						await $store.setTab(TAB_WORK_RESULTS_KEY, data);
-						cacheIfFinished(result);
-						CommonEvents.emitWorkerChanged(result);
+						cacheIfFinished(nextResult);
+						CommonEvents.emitWorkerChanged(nextResult);
 					},
 					/**
 					 * 清空搜索结果
