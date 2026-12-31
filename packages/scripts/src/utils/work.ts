@@ -514,7 +514,8 @@ export function formatExtractedText(raw: string): string {
  * - 不改造 DOM、不读 innerText。
  * - `text` 产出原始 URL 文本（URL 两侧加空格分隔，避免相邻 URL 拼接）。
  * - `images` 额外返回按文档顺序的 URL 数组，供 createImageSuggestion 跳过正则。
- * - 支持 img.src/currentSrc、常见懒加载属性、srcset、data-background 与内联背景图。
+ * - 支持 img.src/currentSrc、常见懒加载属性与 srcset。
+ * - 平台特有的非 img 图片节点可通过 opts.walk 显式补充，不在通用层猜测背景属性。
  * - 跳过 `display:none` 的元素（模拟 innerText 对非渲染节点的跳过）。
  * - 对 detached 元素（如 zhs 由 JSON HTML 构建的 div）同样适用。
  * - MathJax 公式（mjx-container）线性化为纯文本（见 {@link extractMathJaxText}）。
@@ -522,6 +523,8 @@ export function formatExtractedText(raw: string): string {
 export interface ExtractTextOptions {
 	/** 仅收集满足条件的 img（如 zhs 选项需排除按钮图片） */
 	imgFilter?: (img: HTMLImageElement) => boolean;
+	/** 平台专用节点扩展；仅在调用方明确适配时执行，appendImage 会统一解析 URL。 */
+	walk?: (el: HTMLElement, appendImage: (value: string) => void) => void;
 }
 
 export function extractTextWithImages(
@@ -554,6 +557,7 @@ export function extractTextWithImages(
 		if (node.nodeType !== Node.ELEMENT_NODE) return;
 		const el = node as HTMLElement;
 		if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.tagName === 'NOSCRIPT') return;
+		opts?.walk?.(el, appendImage);
 		if (el.tagName === 'IMG') {
 			const img = el as HTMLImageElement;
 			if (opts?.imgFilter && !opts.imgFilter(img)) return;
@@ -578,20 +582,6 @@ export function extractTextWithImages(
 		if (el.tagName === 'BR') {
 			parts.push('\n');
 			return;
-		}
-
-		const backgroundValues = [el.getAttribute('data-background') || '', el.style?.backgroundImage || ''];
-		const elementBackgrounds = new Set<string>();
-		for (const value of backgroundValues) {
-			const matches = Array.from(value.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi));
-			const urls = matches.length ? matches.map((match) => match[2]) : value && value !== 'none' ? [value] : [];
-			for (const url of urls) {
-				const resolved = resolveImageUrl(url);
-				if (resolved && !elementBackgrounds.has(resolved)) {
-					elementBackgrounds.add(resolved);
-					appendImage(resolved);
-				}
-			}
 		}
 
 		const display = getElementDisplay(el);
