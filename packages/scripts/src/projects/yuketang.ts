@@ -306,6 +306,8 @@ export const YKTProject = Project.create({
 
 				// 练习题模式作业不使用 iframe；题目 root 会随切题重建，因此以稳定的任务容器判断上下文是否存活
 				const runPracticeModeWork = async (container: HTMLElement, taskType: YktTaskType) => {
+					// 同一 document 连续进入不同练习题时，旧监听和字体映射不能随按 document 幂等继续复用。
+					resetYktFontDecryptForPracticeMode();
 					await runWorkInDocument(document, taskType, () => container.isConnected);
 				};
 
@@ -661,13 +663,13 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 		// 雨课堂加密字体 URL 特征：fe_font/product/exam_font_*.ttf
 		const findExamFontUrl = (): string | undefined => {
 			const faces = listFontFaces(doc);
-			// 1. @font-face 规则（族名含 exam/decrypt，或 src 匹配考试字体特征）
-			const face = faces.find((f) => /exam|decrypt/i.test(f.family) || /exam_font|fe_font/.test(f.src));
+			// 1. @font-face 规则；同 document 连续作业会保留旧规则，优先使用最新声明
+			const face = [...faces].reverse().find((f) => /exam|decrypt/i.test(f.family) || /exam_font|fe_font/.test(f.src));
 			if (face) {
 				return face.src;
 			}
 			// 2. 资源加载记录（findFontUrls 已改为读取目标 document 所属 window 的 performance）
-			return findFontUrls(doc).find((u) => /exam_font|fe_font/.test(u));
+			return findFontUrls(doc).reverse().find((u) => /exam_font|fe_font/.test(u));
 		};
 
 		// 考试字体可能晚于密文元素加载（@font-face 动态注入、字体文件异步请求），
@@ -692,7 +694,7 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 		// 字体族匹配不到 @font-face 时，fallback 只允许使用考试字体
 		const resolveFontSource = (family: string) => {
 			const faces = listFontFaces(doc);
-			return faces.find((f) => family.includes(f.family) || f.family.includes(family))?.src ?? examFontUrl;
+			return [...faces].reverse().find((f) => family.includes(f.family) || f.family.includes(family))?.src ?? examFontUrl;
 		};
 
 		// 按元素实际使用的 font-family 分组（可能一页多个置换字体）
@@ -784,6 +786,16 @@ async function decryptYktNow(doc: Document): Promise<void> {
 let fontDecryptSetupPromise: Promise<void> | undefined;
 /** 当前监听器绑定的 document（iframe 切换后 contentDocument 会变，需重新安装） */
 let fontDecryptSetupDoc: Document | undefined;
+
+/** 练习题模式在同 document 切换新作业时，使下一次 ensure 重新初始化并使用新字体映射。 */
+function resetYktFontDecryptForPracticeMode() {
+	fontWatchController?.stop();
+	fontWatchController = undefined;
+	activeDecryptHandler = undefined;
+	fontDecryptSetupPromise = undefined;
+	fontDecryptSetupDoc = undefined;
+	fontDecryptors.clear();
+}
 
 /**
  * 确保字体动态解密已启动（按 document 幂等）。
