@@ -1351,12 +1351,21 @@ export function collectWorkOrExamElements(type: 'work' | 'exam', previewMode: bo
 		const titles = getWorkOrExamTitles(root, previewMode);
 
 		if (questionType === 'reader') {
-			const readingItems = $qsa(root, '[class*=readingItem]');
+			// 兼容不同考试/作业 类型的阅读理解
+			const readingItems = $qsa(
+				root,
+				[
+					'[class*=readingItem]',
+					// 整卷预览下的阅读理解选择器
+					'.reading_answer'
+				].join(', ')
+			);
 			elements.push(
 				...readingItems.map((item) => {
 					// 创建新 input type，走选择题复用流程
 					const readingTypeInput = h('input', { value: item.getAttribute('qtype') || '0' });
 					readingTypeInput.setAttribute('type', 'hidden');
+					// answertype1234 为正则匹配格式设定，不代表其他意义
 					readingTypeInput.setAttribute('name', 'answertype1234');
 					readingTypeInput.setAttribute('value', item.getAttribute('qtype') || '0');
 					return {
@@ -1377,7 +1386,14 @@ export function collectWorkOrExamElements(type: 'work' | 'exam', previewMode: bo
 					...$qsa(root, '.filling_answer').map((option, i) =>
 						h(
 							'span',
-							`(${i + 1}) \n${$qsa(option, '.stem_answer > div[qtype]')
+							`(${i + 1}) \n${$qsa(
+								option,
+								[
+									'.stem_answer > div[qtype]',
+									// 整卷预览下的选择器，或者是无类型的小节选项
+									'.stem_answer .answer_p'
+								].join(', ')
+							)
 								.map((o) => `${o.innerText || ''}`)
 								.filter(Boolean)
 								.join(' , ')}`
