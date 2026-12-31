@@ -5,7 +5,7 @@ import {
 	WorkUploadType,
 	AnswerWrapperHandlerConfig
 } from '@ocsjs/core';
-import { $message, h, $gm, $store, Project, Script, $modal, $ui, MessageElement, cors, $qsa } from 'easy-us';
+import { $message, h, $gm, $store, Project, Script, $modal, $ui, MessageElement, cors, $qsa, $qs } from 'easy-us';
 import type { AnswererWrapper } from '@ocsjs/core';
 import { CXProject, ICourseProject, IcveMoocProject, YKTProject, ZHSProject, ZJYProject } from '../index';
 import { BackgroundProject } from './background';
@@ -178,6 +178,13 @@ const state = {
 			},
 			yuketang_exam: (index: number) => {
 				$qsa('.exercise-item')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			},
+			yuketang_mobile_quiz: (index: number) => {
+				const work_doc = $qs<HTMLIFrameElement>('#rainiframe')?.contentWindow?.document;
+				$qsa(work_doc || document, '.problem_item')[index]?.scrollIntoView({
+					behavior: 'smooth',
+					block: 'center'
+				});
 			}
 		}
 	},

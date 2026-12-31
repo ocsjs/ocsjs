@@ -1,4 +1,4 @@
-import { $, $elements, Project, Script, $message, $modal, $qs, $qsa, $ui } from 'easy-us';
+import { $, $elements, Project, Script, $message, $modal, $qs, $qsa, $ui, h } from 'easy-us';
 import {
 	OCSWorker,
 	StringUtils,
@@ -7,12 +7,14 @@ import {
 	WorkResult,
 	resolveJudgement,
 	QuestionTypes,
+	PrecomputedElements,
+	resolveCompletion,
 	RemotePage
 } from '@ocsjs/core';
 import { $msgwc, playMedia, CommonWorkOptions } from '../utils';
 import { createSteps } from '../utils/ui';
 import { restudy, volume, workNotes } from '../utils/configs';
-import { waitForElement } from '../utils/study';
+import { waitFor, waitForElement } from '../utils/study';
 import { CommonProject } from './common';
 import { $console, BackgroundProject } from './background';
 import { FontDecryptor, findFontUrls, listFontFaces, watchElements } from '../utils/font-decrypt';
@@ -45,6 +47,9 @@ const state = {
 	study: {
 		currentMedia: undefined as HTMLMediaElement | undefined,
 		is_ai_watch_mode: false
+	},
+	mobile_quiz: {
+		starting: false
 	}
 };
 
@@ -415,7 +420,7 @@ export const YKTProject = Project.create({
 			}
 		}),
 		exam: new Script({
-			name: '自动考试',
+			name: '✍️ 自动考试',
 			matches: [
 				['考试界面', 'examination.xuetangx.com/exam/'],
 				['长江雨课堂考试界面', 'changjiang-exam.yuketang.cn/exam']
@@ -435,6 +440,25 @@ export const YKTProject = Project.create({
 			},
 			async oncomplete() {
 				this.onhistorychanged?.('pushed');
+			}
+		}),
+		mobile_quiz: new Script({
+			name: '✍️ 移动版自动考试',
+			matches: [['移动版', '/quiz/quiz_result/']],
+			namespace: 'yuketang.study.mobile_quiz',
+			configs: {
+				notes: workNotes
+			},
+			async oncomplete() {
+				$message.warn({ content: `请手动点击开始答题， 脚本才会自动运行。`, duration: 0 });
+				$message.warn({ content: `当前此自动答题脚本尚不稳定，如果出现问题请立即联系官网客服`, duration: 0 });
+				await waitFor(() => $qs('.cover')?.style.display === 'none');
+
+				await waitForElement('.problem_item');
+				commonWork({
+					iframe_control: true,
+					workerProvider: (opts) => mobile_quiz(opts)
+				});
 			}
 		})
 	}
@@ -1752,9 +1776,6 @@ async function ai_watch(options: { volume: number; playbackRate: number }) {
 	});
 }
 
-/**
- * 26年新版随堂练习界面，单独界面-从侧边栏任务中进入
- */
 function examination(opts: CommonWorkOptions) {
 	$message.info(`开始考试`);
 	CommonProject.scripts.workResults.methods.init({
@@ -1764,7 +1785,6 @@ function examination(opts: CommonWorkOptions) {
 	const redundanceWords = opts.redundanceWordsText.split('\n').filter(Boolean);
 	const titleTransform = (titles: (HTMLElement | null)[]) =>
 		titles
-			.filter((t) => t?.innerText)
 			.map((t) =>
 				t
 					? removeRedundantWords(
@@ -1894,6 +1914,254 @@ function examination(opts: CommonWorkOptions) {
 		.then(() => {
 			$message.info({ content: '随堂练习完成，请自行检查后保存或提交。', duration: 0 });
 			worker.emit('done');
+		})
+		.catch((err) => {
+			console.error(err);
+			$message.error('答题程序发生错误 : ' + err.message);
+		});
+
+	return worker;
+}
+
+/** 移动版专用：.notBullet 的背景图同时存在于 data-background 与内联样式，按元素去重提取。 */
+function extractYktMobileQuizText(root: HTMLElement): { text: string; images: string[] } {
+	return extractTextWithImages(root, {
+		walk: (el, appendImage) => {
+			if (!el.classList.contains('notBullet')) return;
+			const urls = new Set<string>();
+			const background = el.getAttribute('data-background')?.trim();
+			if (background) urls.add(background);
+			for (const match of el.style.backgroundImage.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi)) {
+				urls.add(match[2]);
+			}
+			for (const url of urls) appendImage(url);
+		}
+	});
+}
+
+/**
+ * 移动版样式测验自动答题
+ */
+function mobile_quiz(opts: CommonWorkOptions) {
+	$message.info({ content: `开始答题，在答题完成前请勿操作！！！`, duration: 0 });
+
+	CommonProject.scripts.workResults.methods.init({
+		questionPositionSyncHandlerType: 'yuketang_mobile_quiz'
+	});
+
+	if (state.mobile_quiz.starting) {
+		return;
+	}
+	state.mobile_quiz.starting = true;
+
+	// titleTransform 与上方考试功能算法一致
+	const redundanceWords = opts.redundanceWordsText.split('\n').filter(Boolean);
+
+	/**
+	 *  公共题目选项过滤器
+	 *  纯公式/图片题干 innerText 为空但仍是有效题目（公式会提取为 LaTeX 文本），不能过滤
+	 */
+	const commonTitleAndOptionsFilter = (t: HTMLElement | null) =>
+		!!t &&
+		(!!t.textContent?.trim() || t.tagName === 'IMG' || !!t.querySelector('img') || !!t.getAttribute('data-background'));
+
+	const titleTransformWithImages = (titles: (HTMLElement | null)[]) => {
+		const results = titles.filter(commonTitleAndOptionsFilter).map((t) => {
+			// 与选项共用移动版提取规则，保留题干中的背景图片
+			const extracted = extractYktMobileQuizText(t!);
+			return {
+				text: removeRedundantWords(
+					StringUtils.of(extracted.text).nowrap(' ').nospace().toString().trim(),
+					redundanceWords
+				),
+				images: extracted.images
+			};
+		});
+		return { text: results.map((r) => r.text).join('\n'), images: results.flatMap((r) => r.images) };
+	};
+	const titleTransform = (titles: (HTMLElement | null)[]) => titleTransformWithImages(titles).text;
+
+	const getQuestionType = (typeEl: HTMLElement) => {
+		const t = typeEl.innerText || '';
+
+		return t.includes('单选')
+			? 'single'
+			: t.includes('多选')
+			? 'multiple'
+			: t.includes('判断')
+			? 'judgement'
+			: t.includes('填空') || t.includes('问答') || t.includes('客观')
+			? 'completion'
+			: undefined;
+	};
+
+	const elements: PrecomputedElements<any>[] = [];
+
+	$qsa('.problem_item').forEach((item) => {
+		// 计算选项数量， bullet = 圆点 = 选项数量 ， 没有则代表为填空题
+		const bullets = $qsa(item, '.problembullet');
+		const not_bullets = $qsa(item, '.notBullet');
+
+		const resolveTitle = (t: HTMLElement) => {
+			const bg = t.getAttribute('data-background');
+			if (t.innerText.trim() !== '') {
+				return h('div', t.innerText.trim());
+			} else if (bg?.toString() !== '') {
+				return h('img', { src: t.getAttribute('data-background')?.toString() || '' });
+			} else {
+				return h('div', '');
+			}
+		};
+
+		// 填空题
+		if (bullets.length === 0) {
+			elements.push({
+				root: item,
+				titles: $qsa(item, '.notBullet').map(resolveTitle),
+				options: [],
+				type: $qsa(item, '.ptype')
+			});
+
+			return;
+		}
+
+		// 选项 = notBullet 最后的几个项 （因为题目和选项无其他区分方式）
+		const options = not_bullets.slice(-1 * bullets.length);
+		// mobile_quiz 的题目只有图片元素，无任何文本
+		const titles = not_bullets.slice(0, not_bullets.length - bullets.length);
+
+		elements.push({
+			root: item,
+			titles: titles.map(resolveTitle),
+			options: options,
+			type: $qsa(item, '.ptype'),
+			bullets,
+			not_bullets
+		});
+	});
+
+	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
+	/** 新建答题器 */
+	const worker = new OCSWorker({
+		elements: elements,
+		thread: opts.thread ?? 1,
+		answerSeparators: opts.answerSeparators.split(',').map((s) => s.trim()),
+		/** 默认搜题方法构造器 */
+		answerer: createCommonAnswerer({
+			titleTransform: (elements, ctx) => {
+				// 补全搜题类型
+				ctx.type = ctx.type || getQuestionType(elements.type[0]);
+				return titleTransformWithImages(elements.titles);
+			},
+			optionsTransform: (elements, ctx) => {
+				ctx.type = ctx.type || getQuestionType(elements.type[0]);
+				if (ctx.type === 'completion') return '';
+				const optResults = (ctx.elements.options ?? [])
+					// 选项中为空文本，只能使用 data-background 定位图片链接, 所以不能使用 Boolean 通用过滤防止吧图片选项过滤掉
+					.filter(commonTitleAndOptionsFilter)
+					.map((o: any) => extractYktMobileQuizText(o));
+				return {
+					text: optResults.map((r) => r.text).join('\n'),
+					images: optResults.flatMap((r) => r.images)
+				};
+			},
+			answererWrappers: opts.answererWrappers,
+			period: opts.period
+		}),
+		work: async (ctx) => {
+			const { elements, searchInfos } = ctx;
+			const type: QuestionTypes = ctx.type || getQuestionType(elements.type[0]);
+
+			// 通用单选多选题
+			if (type && (type === 'multiple' || type === 'single')) {
+				const resolver = createDefaultQuestionResolver(ctx, (o) => extractYktMobileQuizText(o).text)[type];
+				return await resolver(searchInfos, elements.options as HTMLElement[], async (type, answer, option, ctx) => {
+					if (!option.classList.contains('chosen')) {
+						const index = elements.not_bullets?.findIndex((o) => o === option);
+						if (index === -1) return;
+						elements.bullets.at(index - 1)?.click();
+						// not bullet 点击无法正常选择，要点击对应的 bullet 按钮
+						// option?.click();
+						await $.sleep(500);
+					}
+				});
+			}
+			// 判断题处理
+			else if (type && type === 'judgement') {
+				const answersGroup = searchInfos.map((info) => info.results.map((res) => res.answer));
+				const optionTexts = ['对', '错'];
+				const result = resolveJudgement(answersGroup, optionTexts);
+				if (result.finish && result.option) {
+					const index = optionTexts.indexOf(result.option);
+					ctx.elements.options = ctx.elements.options || [];
+					ctx.elements.options[index]?.click();
+					return { finish: true };
+				}
+				return { finish: false };
+			} // 判断题处理
+			else if (type && type === 'completion') {
+				// 如果已完成则忽略
+				if ($qs(ctx.root, '.completed.J_problem_blank')) {
+					return { finish: true };
+				}
+				// 点击打开填空题作答界面
+				$qs(ctx.root, '.subjective--btn.J_problem_blank')?.click();
+				await $.sleep(1000);
+				// 等待作答界面展开
+				// 此 warp 属于全局元素，不需要指定 parent 查询
+				await waitFor(() => $qs('div.blank__wrap')?.style.display !== 'none');
+				const iframe = await waitFor(() => $qs<HTMLIFrameElement>('iframe.blank__iframe'), {
+					timeout_seconds: 30,
+					timeout_message: '无法找到填空区域！'
+				}).catch((err) => {
+					$message.error(String(err));
+				});
+
+				const doc = iframe?.contentWindow?.document.documentElement;
+				if (!doc) {
+					return { finish: false };
+				}
+
+				const textarea_list = await waitFor(() => $qsa<HTMLTextAreaElement>(doc, '.blanks-answer ul li textarea'));
+				const answersGroup = searchInfos.map((info) => info.results.map((res) => res.answer));
+				const result = resolveCompletion(answersGroup, textarea_list.length);
+				if (result.finish && result.answers) {
+					for (let index = 0; index < textarea_list.length; index++) {
+						const textarea = textarea_list[index];
+						const ans = result.answers![index] || '';
+						textarea.value = ans;
+						textarea.innerHTML = ans;
+						textarea.dispatchEvent(new Event('input', { bubbles: true }));
+						await $.sleep(200);
+					}
+					$qs(doc, '.subjective__footer .btn')?.click();
+					// 等待列表界面加载出来
+					// 此 quiz_cont 属于全局元素，不需要指定 parent 查询
+					await waitFor(() => $qs('.quiz_cont')?.style.display !== 'none');
+					return { finish: true };
+				}
+			}
+			return { finish: false };
+		},
+		/** 元素准备完毕后回调（仅一次）：填充全部题目，面板立即显示全部题目 */
+		async onResultsInit(_curr, _index, res) {
+			await CommonProject.scripts.workResults.methods.fillAll(
+				res.map((r, i) => simplifyWorkResult(r, titleTransform, i))
+			);
+		},
+
+		/** 完成答题后 */
+		async onResultsUpdate(current, index, res) {
+			await CommonProject.scripts.workResults.methods.update(index, simplifyWorkResult(current, titleTransform, index));
+		}
+	});
+
+	worker
+		.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug })
+		.then(() => {
+			$message.info({ content: '答题完成，请自行检查后保存或提交。', duration: 0 });
+			worker.emit('done');
+			state.mobile_quiz.starting = false;
 		})
 		.catch((err) => {
 			console.error(err);
