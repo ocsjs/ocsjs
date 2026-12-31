@@ -91,6 +91,8 @@ export interface WorkResult<E extends RawElements> {
  * 为什么不直接用 {@link WorkResult} ，因为对象里太多嵌套对象，一旦结果超过10个以上，可能导致 I/O 变慢，并且页面卡顿。
  */
 export interface SimplifyWorkResult {
+	/** 动态答题场景自定义的显示序号（0 基）；未设置时由结果面板按数组位置编号 */
+	displayIndex?: number;
 	/** 题目 */
 	question: string;
 	/** 选项 */

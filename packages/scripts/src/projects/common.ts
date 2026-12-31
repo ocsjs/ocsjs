@@ -774,10 +774,13 @@ export const CommonProject = Project.create({
 					append: async (result: SimplifyWorkResult): Promise<void> => {
 						CommonProject.scripts.workResults.cfg.dynamicResults = true;
 						const data = (await $store.getTab(TAB_WORK_RESULTS_KEY)) || [];
-						// 空题目文本不参与匹配（防止多个空标题占位互相覆盖）
-						const index = result.question
-							? data.findIndex((r: SimplifyWorkResult) => r.question === result.question)
-							: -1;
+						// 逐页答题优先按真实题号覆盖；其余平台仍按题干匹配，空题目文本不参与匹配。
+						const index =
+							result.displayIndex !== undefined
+								? data.findIndex((r: SimplifyWorkResult) => r.displayIndex === result.displayIndex)
+								: result.question
+								? data.findIndex((r: SimplifyWorkResult) => r.question === result.question)
+								: -1;
 						if (index >= 0) {
 							data[index] = result;
 						} else {
@@ -895,24 +898,30 @@ export const CommonProject = Project.create({
 
 								/** 渲染序号 */
 								const nums = results.map((result, index) => {
-									return h('span', { className: 'search-infos-num', innerText: (index + 1).toString() }, (num) => {
-										setNumStyle(result, num, index);
+									return h(
+										'span',
+										{ className: 'search-infos-num', innerText: ((result.displayIndex ?? index) + 1).toString() },
+										(num) => {
+											setNumStyle(result, num, index);
 
-										num.onclick = () => {
-											for (const n of nums) {
-												n.classList.remove('active');
-											}
-											num.classList.add('active');
-											// 更新显示序号
-											this.cfg.currentResultIndex = index;
-											// 重新渲染结果列表
-											resultContainer.replaceChildren(createResult(result));
-											// 触发页面题目元素同步器
-											if (this.cfg.questionPositionSyncHandlerType) {
-												state.workResult.questionPositionSyncHandler[this.cfg.questionPositionSyncHandlerType]?.(index);
-											}
-										};
-									});
+											num.onclick = () => {
+												for (const n of nums) {
+													n.classList.remove('active');
+												}
+												num.classList.add('active');
+												// 更新显示序号
+												this.cfg.currentResultIndex = index;
+												// 重新渲染结果列表
+												resultContainer.replaceChildren(createResult(result));
+												// 触发页面题目元素同步器
+												if (this.cfg.questionPositionSyncHandlerType) {
+													state.workResult.questionPositionSyncHandler[this.cfg.questionPositionSyncHandlerType]?.(
+														index
+													);
+												}
+											};
+										}
+									);
 								});
 
 								/** 问号图标：承载答题进度与序号解释提示，避免整区域 tooltip 阻挡序号点击 */

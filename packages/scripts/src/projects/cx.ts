@@ -749,9 +749,8 @@ export const CXProject = Project.create({
 				if (this.methods.isSinglePageExamMode()) {
 					this.setNotes(
 						$ui.notes([
-							['⚠️ 当前考试模式为单题逐页', '各题为独立页面，只能一个个答题'],
-							'⚠️ 在考完前禁止手动切换题目，否则会导致重复答题！',
-							['⚠️ 要重新答题请清空搜题结果，然后刷新界面。', '然后手动切换到第一题，即可重新答题']
+							['当前考试模式为【单题逐页】', '可手动点击右侧题号从任意位置自动答题'],
+							['如果发现题目未完成请点击任意未完成题目，可重新答题']
 						]).outerHTML
 					);
 					BackgroundProject.scripts.render.methods.pin(this);
@@ -1555,18 +1554,34 @@ function workOrExamInPreviewMode(type: 'work' | 'exam' = 'work', opts: CommonWor
 	return worker;
 }
 
+/** 超星单题逐页真实题号（0 基）：优先读 .mark_name 起始编号，start 隐藏域作为回退。 */
+export function getCxSinglePageQuestionIndex(doc: Document = document): number | undefined {
+	const marker = doc.querySelector('.questionLi .mark_name')?.textContent?.match(/^\s*(\d+)\s*[.、]/);
+	if (marker) {
+		return parseInt(marker[1], 10) - 1;
+	}
+	const startValue = doc.querySelector<HTMLInputElement>('input[name="start"]')?.value.trim();
+	if (startValue) {
+		const start = Number(startValue);
+		if (Number.isInteger(start) && start >= 0) {
+			return start;
+		}
+	}
+	return undefined;
+}
+
 /** 单页逐题仅用于禁止整卷预览的考试，作业统一走 workOrExamInPreviewMode。 */
 function examSinglePage(opts: CommonWorkOptions) {
 	$message.info('开始考试');
 	const { titleTransform, titleText } = createWorkOrExamTitleTransform(opts.redundanceWordsText);
 	const worker = createWorkOrExamWorker(opts, collectWorkOrExamElements('exam', false), titleTransform, {
-		/** 检测到题目时在结果面板提前占位“等待搜索中” */
+		/** 检测到题目时在结果面板提前占位“等待搜索中”，序号始终读取当前页面真实题号 */
 		onQuestionDetected(current) {
-			updateDynamicResult(current, titleText);
+			updateDynamicResult(current, titleText, getCxSinglePageQuestionIndex());
 		},
-		/** 逐题更新（等待搜索中→等待答题中→已答题/失败），想要清空只能手动清空 */
+		/** 逐题更新（等待搜索中→等待答题中→已答题/失败），重答同一题号时覆盖原结果 */
 		onResultsUpdate(current) {
-			updateDynamicResult(current, titleText);
+			updateDynamicResult(current, titleText, getCxSinglePageQuestionIndex());
 		}
 	});
 
