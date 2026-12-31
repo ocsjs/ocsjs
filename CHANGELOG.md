@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.13.1](https://github.com/ocsjs/ocsjs/compare/5.13.0...5.13.1) (2026-12-31)
+
+
+### 🐛 问题修复
+
+* **core:** 修复含分隔符答案的单选题误选 ([72f5744](https://github.com/ocsjs/ocsjs/commit/72f5744eb87aa965c577dad21c69df8796f64202))
+* **cx:** 保留单题切题前的完成状态 ([30d2f21](https://github.com/ocsjs/ocsjs/commit/30d2f21094c670bfbee6e2a797ee4ca66f1e5993))
+* **cx:** 恢复考试与章节测试公共完形填空处理 ([9105aa6](https://github.com/ocsjs/ocsjs/commit/9105aa62f07a71cd756676ce89dc889da255dd96))
+* 修复中国大学MOOC网易资源图片访问跨域问题 ([929f1c2](https://github.com/ocsjs/ocsjs/commit/929f1c2568744f1b7a5e528c6f99eecbe4300e95))
+* 修复智慧树AI教学中心作业无法处理填空题、以及出现多余图片的问题 ([d1918ee](https://github.com/ocsjs/ocsjs/commit/d1918eebe96bc9e646866b40114e03c3cf716fed))
+* 修复超星考试逐页单体模式下无法答最后一题的BUG ([3b98a7f](https://github.com/ocsjs/ocsjs/commit/3b98a7f5012712edd0aa0d0f9de4739361c6914c))
+* 修复超星考试逐页单体模式下题型错乱的BUG，并增加题型显示适配 ([2a550bd](https://github.com/ocsjs/ocsjs/commit/2a550bd5ad5385c209524ad68199e609678161d6))
+
+
+### ⚡ 优化改进
+
+* **cx:** 兼容整卷预览阅读与完形填空选择器 ([3a6c949](https://github.com/ocsjs/ocsjs/commit/3a6c9491341e75f36f97855f25c0e53f34ac32c7))
+* **cx:** 对齐单题逐页搜索结果序号 ([c0413f6](https://github.com/ocsjs/ocsjs/commit/c0413f6cc5ecdf9353ce0e8aac50eceb9a239b49))
+* 优化超星单题逐页答题模式（非预览模式）， 答题更流畅 ([49660f4](https://github.com/ocsjs/ocsjs/commit/49660f402edec7a65b3366c9b25a406382b096e7))
+
 ## [5.13.0](https://github.com/ocsjs/ocsjs/compare/5.12.1...5.13.0) (2026-12-31)
 
 
