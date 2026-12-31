@@ -116,7 +116,9 @@ function createOptions(ocs) {
 				'localhost',
 				'127.0.0.1',
 				// 智慧树阿里云资源，应用： 图片题资源访问
-				'aliyuncs.com'
+				'aliyuncs.com',
+				// 网易资源，应用：中国大学MOOC图片题资源访问
+				'127.net'
 			],
 			match: matchMetadata,
 			grant: [
