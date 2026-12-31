@@ -74,7 +74,13 @@ export class SearchInfosElement extends HTMLElement {
 			single: '单选题',
 			multiple: '多选题',
 			judgement: '判断题',
-			completion: '填空题'
+			completion: '填空题',
+			// 以下是超星特殊类型
+			line: '连线题',
+			fill: '完形填空题',
+			reader: '阅读理解题',
+			common_options: '共用选项题',
+			sort: '排序题'
 		};
 		const type_label = this.type ? Reflect.get(type_text, this.type) : '';
 

@@ -1344,8 +1344,7 @@ export function collectWorkOrExamElements(type: 'work' | 'exam', previewMode: bo
 	const elements: PrecomputedElements<any>[] = [];
 
 	$qsa('.questionLi').forEach((root) => {
-		const questionTypeInput = getCxQuestionTypeInputs(root, type);
-		const matchedTypeInput = resolveCxQuestionTypeInput(questionTypeInput);
+		const matchedTypeInput = resolveCxQuestionTypeInput(getCxQuestionTypeInputs(root, type));
 		const questionType =
 			(matchedTypeInput ? getQuestionType(parseInt(matchedTypeInput.value)) : undefined) || 'unknown';
 
@@ -1380,7 +1379,7 @@ export function collectWorkOrExamElements(type: 'work' | 'exam', previewMode: bo
 		} else if (questionType === 'fill') {
 			elements.push({
 				root,
-				type: questionTypeInput,
+				type: [matchedTypeInput],
 				titles: [
 					...titles,
 					// 手动构建防止格式错乱
@@ -1406,7 +1405,7 @@ export function collectWorkOrExamElements(type: 'work' | 'exam', previewMode: bo
 		} else {
 			elements.push({
 				root,
-				type: questionTypeInput,
+				type: [matchedTypeInput],
 				titles,
 				options: $qsa(root, '.answerBg .answer_p, .textDIV, .eidtDiv')
 			});
@@ -1431,15 +1430,14 @@ function createWorkOrExamWorker(
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
 			titleTransform: (elements, ctx) => {
+				ctx.type = ctx.type || (resolveCxElementQuestionType(elements) as any) || 'unknown';
 				if (elements.titles) {
 					return titleTransform(elements.titles);
 				}
 				return '';
 			},
 			optionsTransform: (elements, ctx) => {
-				const type = resolveCxElementQuestionType(elements) || 'unknown';
-				ctx.type = type as any;
-				if (type === 'completion') return '';
+				if (ctx.type === 'completion') return '';
 				const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
 				return {
 					text: optResults.map((r) => r.text).join('\n'),
@@ -3133,8 +3131,7 @@ const JobRunner = {
 
 		$qsa(frameWindow!.document, '.TiMu').forEach((root) => {
 			const title = $qs(root, '.Zy_TItle .clearfix');
-			const typeInputs = $qsa<HTMLInputElement>(root, 'input[id^="answertype"]');
-			const matchedTypeInput = resolveCxQuestionTypeInput(typeInputs);
+			const matchedTypeInput = resolveCxQuestionTypeInput(getCxQuestionTypeInputs(root, 'work'));
 			const type = (matchedTypeInput ? getQuestionType(parseInt(matchedTypeInput.value)) : undefined) || 'unknown';
 
 			const completion_selectors: string[] = [];
@@ -3208,7 +3205,7 @@ const JobRunner = {
 							: [])
 					],
 					options,
-					type: typeInputs
+					type: [matchedTypeInput]
 				});
 			}
 		});
@@ -3683,7 +3680,7 @@ export function getWorkOrExamTitles(root: HTMLElement, previewMode: boolean): HT
 				':scope > p',
 				CX_LINE_GROUP_SELECTOR
 		  ]
-		: ['.splitS-left .mark_name', CX_LINE_GROUP_SELECTOR];
+		: ['.splitS-left > .mark_name', CX_LINE_GROUP_SELECTOR];
 	return $qsa(root, selectors.join(',')).filter(
 		(e) => !!e.textContent?.trim() || (e.matches(CX_LINE_GROUP_SELECTOR) && !!e.querySelector('img'))
 	);
