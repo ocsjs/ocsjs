@@ -165,7 +165,7 @@ const state = {
 				$qsa('.q_main_right .card_ul .card_li')[index]?.click();
 			},
 			'zhs-hike-answer-training': (index: number) => {
-				$qsa('.base-question-component')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				$qsa('.question-item')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 			},
 			icve: (index: number) => {
 				$qsa(`.sheet_nums [id*="sheetSeq"]`)[index]?.click();

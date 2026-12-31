@@ -1,5 +1,5 @@
 import { $ui, Project, Script, $qs, h, $qsa, $message, $, $modal, MessageElement, $store, $gm } from 'easy-us';
-import { RemotePage, OCSWorker } from '@ocsjs/core';
+import { RemotePage, OCSWorker, createDefaultQuestionResolver } from '@ocsjs/core';
 import { CommonProject } from './common';
 import { definition, volume, restudy } from '../utils/configs';
 import {
@@ -3584,10 +3584,6 @@ function hikeHomework(
 		questionPositionSyncHandlerType: 'zhs-hike-answer-training'
 	});
 
-	// CommonProject.scripts.workResults.methods.init({
-	// 	questionPositionSyncHandlerType: 'zhs-hike'
-	// });
-
 	const titleTransform = (titles: (HTMLElement | null)[]) => {
 		return (
 			titles
@@ -3600,6 +3596,20 @@ function hikeHomework(
 		);
 	};
 
+	const getType = (text: string) => {
+		if (text?.includes('单选')) {
+			return 'single';
+		} else if (text?.includes('多选')) {
+			return 'multiple';
+		} else if (text?.includes('判断')) {
+			return 'judgement';
+		} else if (['填空', '问答', '证明', '计算', '分析'].some((s) => (text || '').includes(s))) {
+			return 'completion';
+		} else {
+			return undefined;
+		}
+	};
+
 	const worker = new OCSWorker({
 		// hide随堂测验：点击选项后会立刻判题并出具参考答案
 		// 过滤掉已经包含参考答案（存在参考答案即为答题完毕） 的题目
@@ -3607,15 +3617,18 @@ function hikeHomework(
 		elements: {
 			type: '.title-box,.combination-title',
 			// 具体查询到 markdown-latex-container 类元素，防止 question-content 出现 understand-box 等问号图标，导致搜题出现图片题
-			titles: '.qeustion-content .markdown-latex-container, .combination-content ',
+			titles: '.qeustion-content .markdown-latex-container, .combination-content  .markdown-latex-container',
 			// 具体查询到 markdown-latex-container 类元素，防止 option-content 出现 lou 等漏题图标，导致搜题出现图片题
-			options: '.option-item .markdown-latex-container, .vditor-content, .polymas-editor-container-component'
+			options: '.option-item .markdown-latex-container'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 		/** 默认搜题方法构造器 */
 		answerer: createCommonAnswerer({
-			titleTransform: (elements) => titleTransform(elements.titles),
+			titleTransform: (elements, ctx) => {
+				ctx.type = getType(ctx.elements.type[0].textContent || '');
+				return titleTransform(elements.titles);
+			},
 			// 选项含 MathJax 公式（innerText 为空），需结构化线性化后参与搜题
 			optionsTransform: (elements) => {
 				const cacheOptions = (elements.options ?? [])
@@ -3626,51 +3639,54 @@ function hikeHomework(
 			answererWrappers,
 			period
 		}),
-		work: {
-			// 作答匹配同样取线性化文本（公式选项 innerText 为空，无法匹配答案）
-			optionText: (o) => extractTextWithImages(o).text.replace(/\s+/g, ' ').trim(),
-			type(ctx) {
-				const type = ctx.elements.type[0].textContent;
-				if (type?.includes('单选')) {
-					return 'single';
-				} else if (type?.includes('多选')) {
-					return 'multiple';
-				} else if (type?.includes('判断')) {
-					return 'judgement';
-				} else if (type?.includes('问答')) {
-					return 'completion';
-				} else if (type?.includes('填空')) {
-					return 'completion';
-				} else {
-					return undefined;
-				}
-			},
-			/** 自定义处理器 */
-			async handler(type, answer, option, ctx) {
-				if (type === 'judgement' || type === 'single' || type === 'multiple') {
-					if (remotePage) {
-						await remotePage.click(option);
-					} else {
-						option.click();
-					}
-					await $.sleep(200);
-				} else if (type === 'completion') {
-					const tiptap = $qs(option, '.tiptap');
-					const vditor = $qs(option, '.vditor-reset');
-					if (tiptap) {
-						if (remotePage) {
-							await remotePage.click(option);
-							await remotePage['keyboard.type'](answer.trim(), { delay: 10 });
-							tiptap.blur();
-						} else {
-							tiptap.innerHTML = `<p>${answer.trim()}</p>`;
+		async work(ctx) {
+			const { elements, searchInfos } = ctx;
+			const type = ctx.type;
+			// 在非预览模式下会出现多个干扰项 type，这里提取正确的
+			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
+				const resolver = createDefaultQuestionResolver(ctx, (o) =>
+					// 作答匹配同样取线性化文本（公式选项 innerText 为空，无法匹配答案）
+					extractTextWithImages(o).text.replace(/\s+/g, ' ').trim()
+				)[type];
+
+				return await resolver(
+					searchInfos,
+					(elements.options as HTMLElement[]).concat(
+						// 填空题元素
+						...$qsa(ctx.root, '.vditor-content, .polymas-editor-container-component')
+					),
+					async (type, answer, optionOrEditor) => {
+						if (type === 'judgement' || type === 'single' || type === 'multiple') {
+							// 如果存在已经选择的选项
+							const option = optionOrEditor;
+							if (remotePage) {
+								await remotePage.click(option);
+							} else {
+								option.click();
+							}
+							await $.sleep(200);
+						} else if (type === 'completion' && answer.trim()) {
+							const editor = optionOrEditor;
+							const tiptap = $qs(editor, '.tiptap');
+							const vditor = $qs(editor, '.vditor-reset');
+							if (tiptap) {
+								if (remotePage) {
+									await remotePage.click(editor);
+									await remotePage['keyboard.type'](answer.trim(), { delay: 10 });
+									tiptap.blur();
+								} else {
+									tiptap.innerHTML = `<p>${answer.trim()}</p>`;
+								}
+								await $.sleep(1000);
+							} else if (vditor) {
+								vditor.innerHTML = `<p data-block="0">${answer.trim()}</p>`;
+							}
 						}
-						await $.sleep(1000);
-					} else if (vditor) {
-						vditor.innerHTML = `<p data-block="0">${answer.trim()}</p>`;
 					}
-				}
+				);
 			}
+
+			return { finish: false };
 		},
 
 		/** 元素准备完毕后回调（仅一次）：填充全部题目，面板立即显示全部题目 */
