@@ -277,14 +277,14 @@ export const YKTProject = Project.create({
 						remotePage = await checkYktPlaywrightAfterCaptcha();
 					};
 					// 题库检查/开始倒计时/控制面板由 commonWork 统一处理
-					await new Promise<void>((resolve) => {
+					const completedAll = await new Promise<boolean>((resolve) => {
 						commonWork({
 							mount_script: this,
 							workerProvider: (opts) =>
 								createYktEmbeddedWorkLoop(
 									opts,
 									doc,
-									() => resolve(),
+									(completed) => resolve(completed),
 									taskType,
 									isWorkContextAlive,
 									clickElement,
@@ -292,15 +292,25 @@ export const YKTProject = Project.create({
 								)
 						});
 					});
-					$message.success('答题完成。');
+					if (completedAll) {
+						$message.success('答题完成。');
+					}
 				};
 
 				const runIframeWork = async (iframe: HTMLIFrameElement, taskType: YktTaskType) => {
-					if (!iframe.contentDocument) {
-						$msgwc.warn('任务点 iframe 无法访问（可能跨域），跳过自动答题。');
+					// iframe 元素出现不代表内部导航已完成，必须等真实文档及题目容器就绪，避免锁定 about:blank。
+					const questionRoot = await waitForElement(
+						() => {
+							const current = iframe.contentDocument;
+							return current ? $qs(current, selectors[taskType].questionContainer) : undefined;
+						},
+						{ timeout_seconds: 20, check_period_ms: 200 }
+					).catch(() => undefined);
+					const doc = questionRoot?.ownerDocument;
+					if (!doc) {
+						$msgwc.warn('任务点 iframe 无法访问或题目加载超时，跳过自动答题。');
 						return;
 					}
-					const doc = iframe.contentDocument;
 					await runWorkInDocument(doc, taskType, () => iframe.isConnected && iframe.contentDocument === doc, iframe);
 				};
 
@@ -572,7 +582,10 @@ const selectors = {
 	/** 平台风控验证码 */
 	captcha: '#homework-automation-risk-challenge',
 	/** 作业确认弹窗（切题未保存提示） */
-	confirmDialog: '.homework-problem-change-guard-dialog,.homework-problem-batch-submit-dialog'
+	confirmDialog:
+		'.homework-problem-change-guard-dialog,.homework-problem-blank-submit-dialog,.homework-problem-batch-submit-dialog,.el-dialog.student-submit-guard',
+	/** 可自动放弃未提交修改的确认弹窗（两种界面文案分别为"先不用了"和"取消"） */
+	submitGuardDialog: '.el-dialog.student-submit-guard,.el-dialog.homework-problem-change-guard-dialog'
 } as const;
 
 /** 取题号序号：按任务类型读对应属性（作业 data-order，自测 examasideclosesubjectitem） */
@@ -669,7 +682,9 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 				return face.src;
 			}
 			// 2. 资源加载记录（findFontUrls 已改为读取目标 document 所属 window 的 performance）
-			return findFontUrls(doc).reverse().find((u) => /exam_font|fe_font/.test(u));
+			return findFontUrls(doc)
+				.reverse()
+				.find((u) => /exam_font|fe_font/.test(u));
 		};
 
 		// 考试字体可能晚于密文元素加载（@font-face 动态注入、字体文件异步请求），
@@ -694,7 +709,9 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 		// 字体族匹配不到 @font-face 时，fallback 只允许使用考试字体
 		const resolveFontSource = (family: string) => {
 			const faces = listFontFaces(doc);
-			return [...faces].reverse().find((f) => family.includes(f.family) || f.family.includes(family))?.src ?? examFontUrl;
+			return (
+				[...faces].reverse().find((f) => family.includes(f.family) || f.family.includes(family))?.src ?? examFontUrl
+			);
 		};
 
 		// 按元素实际使用的 font-family 分组（可能一页多个置换字体）
@@ -1330,17 +1347,31 @@ async function waitYktCaptcha(
  * 雨课堂的切换序号确认、如果有未保存的题目会出现弹窗，这里等待用户确认
  * 包括：批量未保存答案的提交、单题未保存答案提交
  */
-async function waitYktWorkConfirmDialog(doc: Document, shouldContinue: () => boolean): Promise<void> {
-	const getDialog = () => {
-		const els = Array.from(doc.querySelectorAll<HTMLElement>(selectors.confirmDialog));
-		if (
-			els.some(
-				(e) => e?.parentElement?.classList.contains('el-dialog__wrapper') && e?.parentElement.style.display !== 'none'
-			)
-		) {
-			return true;
-		}
-	};
+async function waitYktWorkConfirmDialog(
+	doc: Document,
+	shouldContinue: () => boolean,
+	clickElement: YktClickHandler,
+	waitForDialogMs = 0
+): Promise<void> {
+	const isDialogVisible = (el: HTMLElement) =>
+		el.parentElement?.classList.contains('el-dialog__wrapper') && el.parentElement.style.display !== 'none';
+	const getDialog = () => Array.from(doc.querySelectorAll<HTMLElement>(selectors.confirmDialog)).some(isDialogVisible);
+	const waitStart = Date.now();
+	while (!getDialog() && shouldContinue() && Date.now() - waitStart < waitForDialogMs) {
+		await $.sleep(200);
+	}
+
+	// 可自动放弃未提交修改的弹窗无需用户介入，兼容"先不用了"和"取消"两种文案。
+	const submitGuard = Array.from(doc.querySelectorAll<HTMLElement>(selectors.submitGuardDialog)).find(isDialogVisible);
+	const cancelButton = submitGuard
+		? Array.from(submitGuard.querySelectorAll<HTMLElement>('.rain-btn')).find((el) =>
+				['先不用了', '取消'].includes(el.textContent?.trim() ?? '')
+		  )
+		: undefined;
+	if (submitGuard && cancelButton) {
+		await clickElement(cancelButton, () => !submitGuard.isConnected || !isDialogVisible(submitGuard));
+		await $.sleep(300);
+	}
 	if (!getDialog()) {
 		return;
 	}
@@ -1408,10 +1439,15 @@ async function runYktAnswerLoop(
 		if (!shouldContinue()) {
 			break;
 		}
-		// 每轮重新计算未完成列表（提交后平台会更新状态标记）
-		const unfinished = getUnfinishedNavItems().filter((el) => !processedOrders.has(getYktNavOrder(el, taskType)));
-		if (unfinished.length === 0) {
+		// 每轮重新计算未完成列表；processedOrders 仅防重复尝试，不能作为完成依据。
+		const unsubmitted = getUnfinishedNavItems();
+		if (unsubmitted.length === 0) {
 			completedAll = true;
+			break;
+		}
+		const unfinished = unsubmitted.filter((el) => !processedOrders.has(getYktNavOrder(el, taskType)));
+		if (unfinished.length === 0) {
+			$console.warn('[answer] 仍有未提交题目，但均已尝试过；请检查题库无答案或提交失败的题目。');
 			break;
 		}
 		// 当前激活的未完成题优先作答，否则点击切换到第一个未完成题
@@ -1426,20 +1462,34 @@ async function runYktAnswerLoop(
 				)
 			);
 			await $.sleep(1000);
-			await waitYktWorkConfirmDialog(doc, shouldContinue);
+			await waitYktWorkConfirmDialog(doc, shouldContinue, clickElement);
 		}
 		await waitYktQuestionReady(prevMarker, doc, taskType);
 		const marker = currentYktQuestionMarker(doc, taskType);
 		// 防死循环：marker 重复说明切换失败/状态异常
 		if (marker && processedMarkers.has(marker)) {
+			// 弹窗可能延迟出现，终止前再处理一次；成功切题则重新进入主循环。
+			await waitYktWorkConfirmDialog(doc, shouldContinue, clickElement, 3000);
+			await $.sleep(1000);
+			if (currentYktQuestionMarker(doc, taskType) !== marker) {
+				continue;
+			}
 			$console.warn(`[answer] 题目 "${marker}" 重复出现（切换失败或状态未刷新），终止作答以防死循环。`);
+			break;
+		}
+		const order = getYktNavOrder(target, taskType);
+		const markerOrder = marker?.match(/^\d+/)?.[0];
+		if (order && markerOrder && order !== markerOrder) {
+			// 切题失败时绝不能把当前旧题当成目标题作答，也不能提前占用目标 order。
+			$console.warn(`[answer] 当前题目 "${marker}" 与目标题号 "${order}" 不一致，终止本次切题。`);
 			break;
 		}
 		if (marker) {
 			processedMarkers.add(marker);
 		}
-		const order = getYktNavOrder(target, taskType);
-		processedOrders.add(order);
+		if (order) {
+			processedOrders.add(order);
+		}
 		// 刷新题目容器引用（doWork 每次调用都重新读取 root 数组）
 		questionRootRef.splice(
 			0,
@@ -1462,7 +1512,9 @@ async function runYktAnswerLoop(
 			}
 			await $.sleep(1000);
 			// 防止用户手动选择、脚本点击下一题而不是提交按钮 => 导致的确认弹窗。
-			await waitYktWorkConfirmDialog(doc, shouldContinue);
+			await waitYktWorkConfirmDialog(doc, shouldContinue, clickElement);
+			// 记录本轮真实题目标识，供下一轮确认自动切题确实发生。
+			prevMarker = marker;
 		} catch (err) {
 			$msgwc.error('[answer] 答题异常，终止作答：' + String(err));
 			break;
@@ -1479,7 +1531,7 @@ async function runYktAnswerLoop(
 function createYktEmbeddedWorkLoop(
 	opts: CommonWorkOptions,
 	doc: Document,
-	onDone: () => void,
+	onDone: (completedAll: boolean) => void,
 	taskType: YktTaskType,
 	isWorkContextAlive: () => boolean,
 	clickElement: YktClickHandler,
@@ -1517,15 +1569,16 @@ function createYktEmbeddedWorkLoop(
 		// 平台切换题目不会保存答案，作答循环中已逐题提交。
 		// 未全部完成时给出醒目提示，由用户手动处理剩余题目
 		const finishCount = results.filter((r) => r.result?.finish).length;
+		const totalCount = doc.querySelectorAll(selectors[taskType].navItem).length || results.length;
 		if (!completedAll) {
 			$message.warn({
 				content: `题目未全部完成（已作答提交 ${finishCount}/${results.length} 题），请手动检查剩余题目。`,
 				duration: 60
 			});
 		} else {
-			$message.success({ content: `作业完成，全部 ${finishCount} 题已作答并逐题提交。` });
+			$message.success({ content: `作业完成，全部 ${totalCount} 题已作答并逐题提交。` });
 		}
-		onDone();
+		onDone(completedAll);
 	})();
 	return worker;
 }
