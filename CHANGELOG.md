@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.13.0](https://github.com/ocsjs/ocsjs/compare/5.12.1...5.13.0) (2026-12-31)
+
+
+### ✨ 新功能
+
+* 新增雨课堂移动版界面考试自动答题 ([5965fa4](https://github.com/ocsjs/ocsjs/commit/5965fa408000bca09c9b44be49d656fadf596aae))
+
+
+### 🐛 问题修复
+
+* **yuketang:** 修复连续练习题的字体解密状态 ([72bef1d](https://github.com/ocsjs/ocsjs/commit/72bef1dd4176741d6b7b1182a1ceafc36fab74e4))
+* **yuketang:** 完善作业切题与弹窗处理 ([e2637c4](https://github.com/ocsjs/ocsjs/commit/e2637c4268f6147869ad5c382fd7cbc6df5d1e02))
+* 修复 extractTextWithImages 在雨课堂移动版改动后宽泛化图片搜索导致超星图片题错误的问题 ([94b264e](https://github.com/ocsjs/ocsjs/commit/94b264e235b7a140614c4c39f74392c765dab36b))
+
 ## [5.12.1](https://github.com/ocsjs/ocsjs/compare/5.12.0...5.12.1) (2026-12-30)
 
 
