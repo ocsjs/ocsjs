@@ -1591,10 +1591,9 @@ function runWorkOrExamInPreviewMode(worker: OCSWorker<any>) {
 
 function runExamSinglePage(worker: OCSWorker<any>, jump_period = 3) {
 	const getNextBtn = () => $qs('[onclick="getTheNextQuestion(1)"]');
-	let next = getNextBtn();
 
 	(async () => {
-		while (next && worker.isClose === false) {
+		while (worker.isClose === false) {
 			// 逐题切换后新渲染的加密文字需增量解密（映射表已缓存，毫秒级）
 			await ensureCxFontDecrypted();
 			await worker.doWork({ enable_debug: BackgroundProject.scripts.dev.cfg.enable_answerer_debug });
@@ -1602,7 +1601,8 @@ function runExamSinglePage(worker: OCSWorker<any>, jump_period = 3) {
 			await waitFor(() => !worker.isStop);
 			$message.info({ content: '已完成，即将下一题', duration: 0 });
 			await $.sleep(jump_period * 1000);
-			next = getNextBtn();
+			const next = getNextBtn();
+			if (!next) break;
 			// 跳转到下一页了，后续上下文会直接销毁
 			next?.click();
 		}
