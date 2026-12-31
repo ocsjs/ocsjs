@@ -12,7 +12,8 @@ import {
 	getOrderByChar,
 	WorkContext,
 	PrecomputedElements,
-	WorkOptions
+	WorkOptions,
+	resolveSingle
 } from '@ocsjs/core';
 import { crackFont, collectChars, decryptElements, extractFontFromStyle, loadRefTable } from '../utils/font-decrypt';
 import { $modal, h, $store, MessageElement, Project, Script, $qs, $gm, $qsa, $ui, cors, $message } from 'easy-us';
@@ -1517,7 +1518,13 @@ function createWorkOrExamWorker(
 			}
 			// 完形填空
 			else if (type && type === 'fill') {
-				return readerAndFillHandle(searchInfos, $qsa(ctx.root, '.filling_answer') || []);
+				return await commonReaderAndFillHandle(
+					searchInfos,
+					$qsa(ctx.root, '.filling_answer').map((filling) =>
+						$qsa(filling, '.stem_answer > div[qtype], .stem_answer .answer_p')
+					),
+					(el) => !!$qs(el.parentElement!, '.check_answer')
+				);
 			}
 
 			return { finish: false };
@@ -3154,6 +3161,25 @@ const JobRunner = {
 						type: typeInputs
 					});
 				});
+			} else if (type === 'fill') {
+				elements.push({
+					root,
+					type: matchedTypeInput ? [matchedTypeInput] : [],
+					titles: [
+						title,
+						// 手动构建防止格式错乱
+						...$qsa(root, 'ul li .comblank').map((option, i) =>
+							h(
+								'span',
+								`(${i + 1}) \n${$qsa(option, 'li[qtype] > div.after')
+									.map((o) => `${o.innerText || ''}`)
+									.filter(Boolean)
+									.join(' , ')}`
+							)
+						)
+					],
+					options: [] // 将选项并入题目中 $qsa(root, '.filling_answer')
+				});
 			} else {
 				const options = $qsa(root, ['ul li .after', ...completion_selectors, 'ul li label:not(.before)'].join(', '));
 
@@ -3297,6 +3323,14 @@ const JobRunner = {
 					}
 
 					return { finish: false };
+				}
+				// 完形填空
+				else if (type && type === 'fill') {
+					return await commonReaderAndFillHandle(
+						searchInfos,
+						$qsa(ctx.root, 'ul li .comblank').map((blank) => $qsa(blank, 'li div.after')),
+						(el) => !!$qs(el.parentElement!, '.check_answer')
+					);
 				}
 				// 共用选项题目
 				else if (type && type === 'common_options') {
@@ -3799,8 +3833,17 @@ export function waitForQuestionResources(doc: Document, timeout = 60 * 1000): Pr
 	]);
 }
 
-/** 完形填空处理器 */
-async function readerAndFillHandle(searchInfos: SearchInformation[], list: (HTMLElement | null)[]) {
+/**
+ * 章节测试和作业考试两个不同类型通用
+ * 完形填空处理器，每次选择都会保存答案，所以使用 sleep 间隔防止请求并发
+ *
+ * @param options 每个小题中的每个选项数组
+ **/
+async function commonReaderAndFillHandle(
+	searchInfos: SearchInformation[],
+	options: (HTMLElement | null)[][],
+	isChecked: (el: HTMLElement) => boolean
+) {
 	for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
 		let ans = answers;
 
@@ -3808,14 +3851,26 @@ async function readerAndFillHandle(searchInfos: SearchInformation[], list: (HTML
 			ans = splitAnswer(ans[0]);
 		}
 
-		if (ans.filter(Boolean).length !== 0 && list.length !== 0) {
+		const { answerSeparators } = CommonProject.scripts.settings.methods.getWorkOptions();
+		if (ans.filter(Boolean).length !== 0 && options.length !== 0) {
 			for (let index = 0; index < ans.length; index++) {
-				const item = list[index];
-				const order = getOrderByChar(ans[index]);
-				if (item && order !== -1) {
-					/** 获取每个小题中的准确答案选项 并点击 */
-					$qsa(item, `.stem_answer > div`)[order]?.click();
-					await $.sleep(200);
+				const options_in_unit = options[index];
+
+				const optionsText = options_in_unit.map((o) => o?.innerText || '');
+				const result = resolveSingle(
+					answers,
+					optionsText,
+					answerSeparators.split(',').map((s) => s.trim())
+				);
+
+				if (result.finish && result.option !== undefined) {
+					const index = optionsText.indexOf(result.option);
+					const opt = index !== -1 ? options_in_unit[index] : options_in_unit[0];
+
+					if (opt && !isChecked(opt)) {
+						opt.click();
+						await $.sleep(200);
+					}
 				}
 			}
 
