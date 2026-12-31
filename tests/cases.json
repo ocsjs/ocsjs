@@ -107,6 +107,18 @@
 			]
 		},
 		{
+			"a": "sort | uniq -c | sort -nr",
+			"opts": [
+				"sort -nr | uniq",
+				"grep -c | sort",
+				"cut | wc",
+				"sort | uniq -c | sort -nr"
+			],
+			"expect": [
+				4
+			]
+		},
+		{
 			"a": "hello world",
 			"opts": [
 				"hello, world!",

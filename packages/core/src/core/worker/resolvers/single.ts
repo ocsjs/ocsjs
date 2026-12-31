@@ -1,6 +1,7 @@
 import { splitAnswer, resolvePlainAnswer, getOrderByChar } from '../utils';
 import {
 	removeRedundant,
+	normalizeString,
 	answerNormalizedMatch,
 	answerSimilar,
 	disambiguateBySign,
@@ -20,8 +21,8 @@ export interface SingleResolveResult {
 /**
  * 单选题匹配算法（自适应）
  *
- * 四阶段自动匹配，无需手动选择模式：
- * 1. 归一化精确匹配 — 去除标点/空格/全角半角差异后精确比对
+ * 先对未拆分答案做归一化精确匹配，再执行四阶段自动匹配：
+ * 1. 拆分后的归一化匹配 — 支持多答案片段及包含关系
  * 2. 相似匹配 — 取所有选项中相似度最高且超过阈值的那个
  * 3. 纯ABCD答案兜底
  * 4. 多片段答案适配 — 题库答案被分隔符拆成多片段时，合并为一个答案后重新调用本算法
@@ -31,29 +32,46 @@ export interface SingleResolveResult {
  * @param separators 答案分隔符
  */
 export function resolveSingle(answers: string[], options: string[], separators?: string[]): SingleResolveResult {
-	const allAnswer = answers.map((a) => splitAnswer(a, separators)).flat();
 	const optionStrings = options.map(removeRedundant);
 
-	// ========== 阶段1: 归一化精确匹配 ==========
-	const normalizedResult = answerNormalizedMatch(allAnswer, optionStrings);
-	if (normalizedResult.length) {
+	/** 对归一化命中的候选执行统一的并列消歧，并映射回原始选项 */
+	const resolveNormalizedCandidates = (answerList: string[], normalizedCandidates: string[]) => {
 		// 并列命中逐级收窄消歧：
 		// 1. 符号维度：公式选项仅差正负号（-x 与 x、-2 与 2）时用保留符号的归一化筛选
 		// 2. 标点维度：选项仅差标点（如 "AVG(x)平均分" 与 "AVG(x)，平均分"）时用保留标点的归一化筛选
 		// 两者均只在能收敛候选时生效，否则回退原兜底（取并列中的第一个）
-		let candidates = normalizedResult;
+		let candidates = normalizedCandidates;
 		if (candidates.length > 1) {
-			const bySign = disambiguateBySign(allAnswer, candidates);
+			const bySign = disambiguateBySign(answerList, candidates);
 			if (bySign.length) candidates = bySign;
 		}
 		if (candidates.length > 1) {
-			const byPunctuation = disambiguateByPunctuation(allAnswer, candidates);
+			const byPunctuation = disambiguateByPunctuation(answerList, candidates);
 			if (byPunctuation.length) candidates = byPunctuation;
 		}
 		const index = optionStrings.findIndex((opt) => opt === candidates[0]);
-		if (index !== -1) {
-			return { finish: true, option: options[index] };
-		}
+		return index === -1 ? undefined : { finish: true, option: options[index] };
+	};
+
+	// 分隔符可能属于答案正文（如 Shell 管道符 |），拆分前必须优先保留完整答案的精确命中。
+	// 此处只接受归一化后的完全相等，不提前使用包含匹配，避免改变原有拆分匹配语义。
+	const rawAnswers = answers.map((answer) => normalizeString(removeRedundant(answer)));
+	const rawExactCandidates = optionStrings.filter((option) => {
+		const normalizedOption = normalizeString(removeRedundant(option));
+		return normalizedOption.length > 0 && rawAnswers.some((answer) => answer === normalizedOption);
+	});
+	const rawExactResult = resolveNormalizedCandidates(answers, rawExactCandidates);
+	if (rawExactResult) {
+		return rawExactResult;
+	}
+
+	const allAnswer = answers.map((a) => splitAnswer(a, separators)).flat();
+
+	// ========== 阶段1: 拆分后的归一化匹配 ==========
+	const normalizedResult = answerNormalizedMatch(allAnswer, optionStrings);
+	const normalizedResolveResult = resolveNormalizedCandidates(allAnswer, normalizedResult);
+	if (normalizedResolveResult) {
+		return normalizedResolveResult;
 	}
 
 	// ========== 阶段2: 相似匹配（取最优） ==========
