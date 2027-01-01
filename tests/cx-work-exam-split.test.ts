@@ -87,6 +87,28 @@ console.log('== reader and fill element collection ==');
 
 	setQuestions(
 		'<div class="questionLi">' +
+			'<input type="hidden" id="answertype123" value="15">' +
+			'<h3>案例分析题</h3>' +
+			'<div class="readingItem1" qtype="4">' +
+			'<div class="eidtDiv"><textarea id="answer1"></textarea><iframe></iframe></div>' +
+			'</div>' +
+			'<div class="readingItem2" qtype="2">' +
+			'<div class="eidtDiv"><textarea id="answer2"></textarea><iframe></iframe></div>' +
+			'<div class="eidtDiv"><textarea id="answer3"></textarea><iframe></iframe></div>' +
+			'</div>' +
+			'</div>'
+	);
+	const editors = collectWorkOrExamElements('work', true);
+	assert(
+		'reader 的 qtype=4 / qtype=2 小题收集各自的编辑器',
+		editors.every((el) => resolveCxElementQuestionType(el) === 'completion') &&
+			editors.map((el) => el.options?.map((o) => o?.querySelector('textarea')?.id).join()).join('|') ===
+				'answer1|answer2,answer3',
+		`options=${editors.map((el) => el.options?.length)}`
+	);
+
+	setQuestions(
+		'<div class="questionLi">' +
 			'<input type="hidden" name="type14" value="14">' +
 			'<h3>完形填空题干</h3>' +
 			'<div class="clozeTextQues">' +
