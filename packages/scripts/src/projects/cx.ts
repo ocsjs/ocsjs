@@ -1371,7 +1371,7 @@ export function collectWorkOrExamElements(type: 'work' | 'exam', previewMode: bo
 						root: item,
 						type: [readingTypeInput],
 						titles: [...titles, $qs(item, '.reader_answer_tit')],
-						options: $qsa(item, '.stem_answer .answer_p')
+						options: $qsa(item, '.stem_answer .answer_p, .textDIV, .eidtDiv')
 					};
 				})
 			);
